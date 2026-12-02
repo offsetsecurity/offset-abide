@@ -233,7 +233,7 @@ export function AuditorView({ framework, isAuditor, canSeeTrail, words }: { fram
       ${kpi(String(cs.implemented), String(cs.applicable), k.inPlace ?? "Controls in place", inPlace, "var(--green)", k.inPlaceTip ?? "Annex A controls in scope that are implemented.")}
       ${kpi(String(approved), String(ps.length), "Policies approved", ps.length ? (approved / ps.length) * 100 : 0, "var(--brand)", "Documents with an approval on record.")}
       ${kpi(`${covered}%`, null, k.withEvidence ?? "Controls with evidence", covered, "var(--green)", k.withEvidenceTip ?? "Implemented controls that have something attached to prove them.")}
-      ${kpi(String(openF), null, openF ? "Findings open" : "Findings", fs.length ? ((fs.length - openF) / fs.length) * 100 : 100, openF ? "#C47A06" : "var(--green)", k.findingsTip ?? "Nonconformities and observations not yet closed.")}
+      ${kpi(String(openF), null, openF ? "Findings open" : "Findings", fs.length ? ((fs.length - openF) / fs.length) * 100 : 100, openF ? "#A15F00" : "var(--green)", k.findingsTip ?? "Nonconformities and observations not yet closed.")}
     </div>
 
     <div class="avc-tabs" role="tablist">
