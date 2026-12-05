@@ -1,4 +1,4 @@
-import { clearPairs } from "../auth/address-limit.js";
+import { ADDRESS_ACCOUNT_MAX_FAILED, anyPairLocked, clearPairs } from "../auth/address-limit.js";
 import type { FastifyInstance } from "fastify";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -104,7 +104,7 @@ async function otherActiveAdmins(excludingId: string): Promise<number> {
 export async function userRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/v1/users", { preHandler: isAdmin }, async () => {
     const { rows } = await query<UserRow>(`${SELECT} order by disabled, username`);
-    return { users: rows };
+    return { users: rows.map((u) => ({ ...u, address_locked: anyPairLocked(u.id, ADDRESS_ACCOUNT_MAX_FAILED) ? 1 : 0 })) };
   });
 
   app.post("/api/v1/users", { preHandler: isAdmin }, async (request, reply) => {

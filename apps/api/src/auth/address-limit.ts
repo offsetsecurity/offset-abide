@@ -89,6 +89,8 @@ export function noteAddressFailure(address: string, now = Date.now()): number {
  * not something the caller can write.
  */
 const pairs = new Map<string, Tally>();
+/** Wrong passwords from one address before it is locked out of the account. */
+export const ADDRESS_ACCOUNT_MAX_FAILED = 5;
 const pairKey = (userId: string, address: string): string => `${userId}|${address}`;
 
 export function pairFailures(userId: string, address: string, now = Date.now()): number {
@@ -113,6 +115,14 @@ export function clearPairs(userId: string, address?: string): void {
     return;
   }
   for (const k of pairs.keys()) if (k.startsWith(`${userId}|`)) pairs.delete(k);
+}
+
+/** Whether any address is locked out of this account just now, for the People screen. */
+export function anyPairLocked(userId: string, atLeast: number, now = Date.now()): boolean {
+  for (const [k, t] of pairs) {
+    if (k.startsWith(`${userId}|`) && t.count >= atLeast && now - t.since < WINDOW_MS) return true;
+  }
+  return false;
 }
 
 export function resetAddressLimits(): void {

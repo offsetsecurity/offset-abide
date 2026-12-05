@@ -17,11 +17,10 @@ import {
 } from "../auth/temporary.js";
 import { ownPasswordChanged, temporaryPassword } from "../mail/notify.js";
 import {
-  ADDRESS_MAX_FAILED, ADDRESS_WINDOW_MINUTES, addressFull, beingChecked, checkingStarted, clearPairs, noteAddressFailure, notePairFailure, pairFailures,
+  ADDRESS_MAX_FAILED, ADDRESS_WINDOW_MINUTES, ADDRESS_ACCOUNT_MAX_FAILED, addressFull, beingChecked, checkingStarted, clearPairs, noteAddressFailure, notePairFailure, pairFailures,
 } from "../auth/address-limit.js";
 
-/** Wrong passwords from one address before that address is locked out of the account. */
-const MAX_FAILED = 5;
+const MAX_FAILED = ADDRESS_ACCOUNT_MAX_FAILED;
 /**
  * Wrong passwords from all addresses together before the account itself locks:
  * the backstop against guessing spread over many addresses. It takes ten of

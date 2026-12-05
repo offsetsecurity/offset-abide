@@ -35,7 +35,6 @@ maybe("a stranger guessing at an account", { timeout: 60_000 }, () => {
   afterAll(async () => {
     resetAddressLimits();
     await app?.close();
-    await pool.end();
   });
 
   it("is locked out themselves, and the owner is not", async () => {
@@ -68,4 +67,32 @@ maybe("a stranger guessing at an account", { timeout: 60_000 }, () => {
     await app.inject({ method: "POST", url: `/api/v1/users/${rows[0]!.id}/unlock`, headers, payload: {} });
     expect((await sign(PASSWORD, "10.9.0.1")).statusCode).toBe(200);
   });
+});
+
+maybe("an administrator looking at a person whose address is locked out", () => {
+  it("is told, so the Unlock button is there to press", async () => {
+    const { buildApp: build } = await import("../src/app.js");
+    const { query: q } = await import("../src/db/pool.js");
+    const { migrate: up } = await import("../src/db/migrate.js");
+    resetAddressLimits();
+    await up();
+    for (const t of ["sessions", "users"]) await q(`delete from ${t}`);
+    const app = await build();
+    await app.ready();
+    const boot = await app.inject({ method: "POST", url: "/api/v1/auth/bootstrap",
+      payload: { username: "boss", name: "Boss", email: "boss@example.test", password: PASSWORD } });
+    const cookie = ([] as string[]).concat(boot.headers["set-cookie"] ?? []).map((c) => c.split(";")[0]).join("; ");
+    const listed = async () => (await app.inject({ method: "GET", url: "/api/v1/users", headers: { cookie } })).json().users[0];
+    expect((await listed()).address_locked).toBe(0);
+    for (let i = 0; i < 5; i++) {
+      await app.inject({ method: "POST", url: "/api/v1/auth/login", remoteAddress: "10.11.0.1", payload: { username: "boss", password: `wrong-wrong-${i}` } });
+    }
+    expect((await listed()).address_locked).toBe(1);
+    await app.close();
+    resetAddressLimits();
+  }, 60_000);
+});
+
+afterAll(async () => {
+  if (process.env["E2E_DATABASE_URL"]) await pool.end();
 });
