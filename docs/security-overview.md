@@ -32,9 +32,7 @@ folders.
 - **Passwords** are hashed with **Argon2id** (19 MiB of memory, 2 passes), the
   algorithm OWASP recommends. They are never stored or logged in readable form.
   Hashes are upgraded automatically when the settings are raised.
-- **Minimum length is 12 characters,** and the usual guessable ones (a common
-  word with numbers, a keyboard run) are refused. The list is on your server;
-  nothing is sent anywhere.
+- **Minimum length is 12 characters.**
 - **Lockout:** 5 wrong passwords lock the account for 15 minutes. Every failed
   sign-in is recorded with the address it came from.
 - **Limit per address:** 20 failed sign-ins from one address, to any accounts,
@@ -56,6 +54,8 @@ folders.
   temporary one is used, so nobody can lock an administrator out by typing
   their name into the form. The form answers the same way whether or not the
   account exists, and is limited to 5 requests per 15 minutes.
+- **Guessable passwords are refused:** a common word with numbers, a keyboard
+  run, a repeated block. The list is on your server; nothing is sent anywhere.
 - **Not built yet:** multi-factor authentication, and single sign-on (SAML or
   OpenID Connect). Both are on the roadmap.
 
