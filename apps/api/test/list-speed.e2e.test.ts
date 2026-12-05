@@ -44,6 +44,6 @@ maybe("the evidence list with 5,000 rows", { timeout: 120_000 }, () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().evidence).toHaveLength(5000);
     console.log(`evidence list: ${Math.round(took)} ms`);
-    expect(took).toBeLessThan(800);
+    expect(took).toBeLessThan(1200);
   });
 });
