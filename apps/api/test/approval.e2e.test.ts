@@ -64,3 +64,20 @@ maybe("who may record an approval or an accepted risk", () => {
     expect((await send("sam", "PATCH", `/api/v1/risks/${id}`, { acceptedBy: "Somebody Else" })).statusCode).toBe(403);
   });
 });
+
+maybe("a contributor and a decision already recorded", () => {
+  it("cannot be blanked while it still stands", async () => {
+    const { checkPolicyApproval, checkRiskAcceptance } = await import("../src/auth/approval.js");
+    const policy = { status: "Approved", approver: "The Board", approval_date: "2026-12-01", version: "1.0" };
+    const risk = { status: "Accepted", accepted_by: "Owner", accepted_date: "2026-12-01" };
+    for (const body of [{ approver: "" }, { approvalDate: null }]) {
+      expect(() => checkPolicyApproval("contributor", body, policy)).toThrow(/Only an administrator/);
+    }
+    for (const body of [{ acceptedBy: "" }, { acceptedDate: null }]) {
+      expect(() => checkRiskAcceptance("contributor", body, risk)).toThrow(/Only an administrator/);
+    }
+    // Withdrawing the whole thing may clear it.
+    expect(() => checkPolicyApproval("contributor", { status: "Draft", approver: "", approvalDate: null }, policy)).not.toThrow();
+    expect(() => checkRiskAcceptance("contributor", { status: "Open", acceptedBy: null, acceptedDate: null }, risk)).not.toThrow();
+  });
+});
