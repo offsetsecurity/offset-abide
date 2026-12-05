@@ -1,3 +1,4 @@
+import { clearPairs } from "../auth/address-limit.js";
 import type { FastifyInstance } from "fastify";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -311,6 +312,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       await tx.query("delete from sessions where user_id = $1", [id]);
     });
 
+    clearPairs(id);
     const subject = await byId(id);
     // Sent even though the password itself is not in it. Somebody whose
     // password was changed without asking should hear about it.
@@ -343,6 +345,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
     const user = await byId(id);
 
     await query("update users set failed_logins = 0, locked_until = null where id = $1", [id]);
+    clearPairs(id);
     await audit(request, {
       action: "User unlocked",
       entity: "user",

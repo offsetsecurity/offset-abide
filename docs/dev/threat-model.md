@@ -56,8 +56,8 @@ graph LR
 
 | # | Threat | What stops it | Where |
 |---|---|---|---|
-| 1 | Guessing a password | Argon2id hashes; 12-character minimum; lockout after 5 failures for 15 minutes; failures logged with IP | `auth/password.ts`, `routes/auth.ts` |
-| 1a | One address guessing at every account, or locking them all out | 20 failed sign-ins from one address in 15 minutes block it, checked before any account is read, so it can neither guess nor push an account into lockout. Only failures count, so an office behind one address is not affected | `auth/address-limit.ts`, `test/audit.e2e.test.ts` |
+| 1 | Guessing a password | Argon2id hashes; 12-character minimum; after 5 failures from an address it is locked out of the account for 15 minutes, and the account itself after 50 from all addresses; failures logged with IP | `auth/password.ts`, `routes/auth.ts` |
+| 1a | One address guessing at every account, or locking an owner out | Five wrong passwords lock that address out of that account, not the account for everyone. 20 failed sign-ins from one address in 15 minutes block it. Only 50 failures from all addresses together lock the account, so shutting an owner out takes ten addresses | `auth/address-limit.ts`, `test/lock-by-address.e2e.test.ts` |
 | 1b | Choosing the address the trail and the limits see | X-Forwarded-For is believed only from loopback or the proxies named in `TRUST_PROXY`. It used to be believed from anyone, so any caller could write any address into the audit trail and dodge an address limit | `app.ts`, `config.ts` |
 | 2 | Stealing a session | Random ID, HMAC-signed cookie; HttpOnly, Secure on HTTPS, SameSite=Lax; server-side sessions; 12-hour idle expiry | `auth/session.ts` |
 | 3 | Reading traffic on the network | Refuses to serve a network address without TLS unless deliberately overridden; HSTS in production | `server.ts`, `app.ts` |

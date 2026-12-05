@@ -33,7 +33,9 @@ folders.
   algorithm OWASP recommends. They are never stored or logged in readable form.
   Hashes are upgraded automatically when the settings are raised.
 - **Minimum length is 12 characters.**
-- **Lockout:** 5 wrong passwords lock the account for 15 minutes. Every failed
+- **Lockout:** 5 wrong passwords from one address lock that address out of the
+  account for 15 minutes; others can still sign in to it. The account itself
+  locks after 50 wrong passwords from all addresses together. Every failed
   sign-in is recorded with the address it came from.
 - **Limit per address:** 20 failed sign-ins from one address, to any accounts,
   block that address for 15 minutes. It is then refused before any account is
