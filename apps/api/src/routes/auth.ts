@@ -1,4 +1,3 @@
-import { loadSmtp, verifySmtp, whyNotSendable } from "../mail/mailer.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -12,6 +11,7 @@ import { requireAuth, isAdmin, canRead } from "../auth/rbac.js";
 import { audit, auditAnonymous } from "../audit/audit.js";
 import { noteSignIn } from "../lib/signin-log.js";
 import { badRequest, HttpError } from "../lib/errors.js";
+import { loadSmtp, verifySmtp, whyNotSendable } from "../mail/mailer.js";
 import {
   issuedInLastHour, issueTemporaryPassword, MAX_PER_HOUR, spendAll, TEMPORARY_MINUTES,
   useTemporaryPassword,
