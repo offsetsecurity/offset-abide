@@ -1,3 +1,4 @@
+import { checkRiskAcceptance } from "../auth/approval.js";
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -169,6 +170,7 @@ export async function riskRoutes(app: FastifyInstance): Promise<void> {
     if (body.status === "Accepted" && !body.acceptedBy) {
       throw badRequest("An accepted risk needs a named person who accepted it.");
     }
+    checkRiskAcceptance(request.user.role, body);
     await refuseDuplicate(body.title);
 
     const id = randomUUID();
@@ -213,6 +215,7 @@ export async function riskRoutes(app: FastifyInstance): Promise<void> {
     );
     const before = existing[0];
     if (!before) throw notFound("Risk not found.");
+    checkRiskAcceptance(request.user.role, body, before);
     if (body.title !== undefined) await refuseDuplicate(body.title, id);
 
     if ((body.status ?? before["status"]) === "Accepted" && !(body.acceptedBy ?? before["accepted_by"])) {

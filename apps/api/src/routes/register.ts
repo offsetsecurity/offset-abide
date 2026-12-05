@@ -1,3 +1,4 @@
+import type { UserRole } from "../auth/session.js";
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -60,6 +61,8 @@ export interface RegisterSpec<T extends z.ZodRawShape> {
   extraSelect?: string;
   /** Extra checks that cannot be expressed in the schema. Throw to reject. */
   validate?: (body: Record<string, unknown>, existing?: Record<string, unknown>) => void;
+  /** Refuses a change this role may not make, whatever its route guard allows. */
+  authorise?: (role: UserRole, body: Record<string, unknown>, existing?: Record<string, unknown>) => void;
   /** Runs inside the write transaction, before the row is updated. */
   beforeUpdate?: (
     tx: Sql,
@@ -146,6 +149,7 @@ export function registerRoutes<T extends z.ZodRawShape>(spec: RegisterSpec<T>) {
       assertCanWrite(request.user.role);
       const body = createBody.parse(request.body) as Record<string, unknown>;
       spec.validate?.(body);
+      spec.authorise?.(request.user.role, body);
 
       const id = randomUUID();
       const entries = Object.entries(body).filter(([k]) => k in spec.columns);
@@ -193,6 +197,7 @@ export function registerRoutes<T extends z.ZodRawShape>(spec: RegisterSpec<T>) {
       const before = existingRows[0];
       if (!before) throw notFound(`${spec.label} not found.`);
       spec.validate?.(body, before);
+      spec.authorise?.(request.user.role, body, before);
 
       const updated = await withTransaction(async (tx) => {
         await spec.beforeUpdate?.(tx, id, body, before);
