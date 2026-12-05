@@ -129,6 +129,20 @@ async function sendTemporaryPassword(identifier: string, ip: string, log: Logger
           return;
         }
 
+        // A password printed at the server console has no address on it. It
+        // was asked for by somebody with the server in front of them, and a
+        // stranger at the sign-in page must not be able to cancel it, even
+        // when the email would go through (to a wrong address, say).
+        const { rows: fromConsole } = await query(
+          `select 1 from password_resets
+            where user_id = $1 and requested_ip is null and used_at is null and expires_at > $2`,
+          [row.id, nowIso()],
+        );
+        if (fromConsole.length) {
+          await auditAnonymous(ip, "Password reset refused", `${row.username}: one issued at the server is still waiting`);
+          return;
+        }
+
         const temporary = await issueTemporaryPassword(row.id, ip);
         const sent = await temporaryPassword(
           { name: row.name, username: row.username, email: row.email, role: row.role },
