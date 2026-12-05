@@ -59,7 +59,7 @@ function redirect(req: IncomingMessage, res: ServerResponse): void {
  * A Fastify `serverFactory` for HTTPS on a port that also turns `http://`
  * into a redirect.
  */
-export function dualServerFactory(options: TlsOptions, limits: { idleMs: number; requestMs: number }) {
+export function dualServerFactory(options: TlsOptions, limits: { idleMs: number; requestMs: number; plainMs?: number }) {
   return (handler: (req: IncomingMessage, res: ServerResponse) => void): HttpsServer => {
     const secure = createHttpsServer(options, handler);
     // Fastify sets these on a server it makes itself, not on one made here.
@@ -84,7 +84,13 @@ export function dualServerFactory(options: TlsOptions, limits: { idleMs: number;
         }
         socket.unshift(first);
         if (first[0] === TLS_HANDSHAKE) for (const l of startTls) l.call(secure, socket);
-        else plain.emit("connection", socket);
+        else {
+          // That server never listens, so Node applies none of its own request
+          // timeouts to it. A redirect needs seconds; end it after that.
+          const cut = setTimeout(() => socket.destroy(), limits.plainMs ?? 30_000);
+          socket.once("close", () => clearTimeout(cut));
+          plain.emit("connection", socket);
+        }
       });
       // A client that connects and says nothing must not hold the socket for
       // ever. Cleared above once it speaks; the servers' own timeouts take over.
