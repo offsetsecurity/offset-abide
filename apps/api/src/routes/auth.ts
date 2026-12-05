@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { randomBytes, randomUUID } from "node:crypto";
 import { query } from "../db/pool.js";
@@ -17,7 +17,7 @@ import {
 } from "../auth/temporary.js";
 import { ownPasswordChanged, temporaryPassword } from "../mail/notify.js";
 import {
-  ADDRESS_MAX_FAILED, ADDRESS_WINDOW_MINUTES, addressBlocked, noteAddressFailure,
+  ADDRESS_MAX_FAILED, ADDRESS_WINDOW_MINUTES, addressFull, beingChecked, checkingStarted, noteAddressFailure,
 } from "../auth/address-limit.js";
 
 const MAX_FAILED = 5;
@@ -195,13 +195,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     return { user };
   });
 
-  app.post("/api/v1/auth/login", async (request, reply) => {
+  const signIn = async (request: FastifyRequest, reply: FastifyReply, done: (() => void)[]) => {
     const body = loginBody.parse(request.body);
 
     // Before any account is looked at, so an address past its limit can
     // neither guess nor push anyone's account into a lockout.
     const address = request.ip;
-    if (addressBlocked(address)) {
+    if (addressFull(address)) {
       throw new HttpError(
         429,
         `Too many failed sign-ins from this address. Try again in ${ADDRESS_WINDOW_MINUTES} minutes.`,
@@ -214,6 +214,15 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       [body.username],
     );
     const row = rows[0];
+
+    // Reserved with no wait between the question and the count.
+    if (addressFull(address)) {
+      throw new HttpError(429, `Too many failed sign-ins from this address. Try again in ${ADDRESS_WINDOW_MINUTES} minutes.`);
+    }
+    const account = row ? `account:${row.id}` : "";
+    // No more checks at once for an account than it has guesses left.
+    const crowded = Boolean(row) && beingChecked(account) >= Math.max(1, MAX_FAILED - row!.failed_logins);
+    done.push(checkingStarted(`address:${address}`, ...(row && !crowded ? [account] : [])));
 
     // What the trail records as the name tried. Only a real account's name:
     // people type their password into the username box often enough that
@@ -246,6 +255,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       return reject("no such user");
     }
     if (row.disabled) return reject("account disabled");
+    if (crowded) return reject("too many attempts at once");
     const locked = Boolean(row.locked_until && row.locked_until > nowIso());
 
     // The real password, unless the account is locked out.
@@ -268,15 +278,17 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
     if (!ok && locked) return reject("account locked");
     if (!ok) {
-      const failed = row.failed_logins + 1;
-      const lockUntil =
-        failed >= MAX_FAILED ? new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString() : null;
-      await query("update users set failed_logins = $2, locked_until = $3 where id = $1", [
-        row.id,
-        failed,
-        lockUntil,
-      ]);
-      if (lockUntil) noteSignIn("LOCKED", row.username, address, `${failed} wrong passwords; locked for ${LOCK_MINUTES} minutes`);
+      // Added to in the database, not to the number read earlier: several
+      // failures finishing together must each count.
+      const until = new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString();
+      const { rows: counted } = await query<{ failed_logins: number }>(
+        `update users set failed_logins = failed_logins + 1,
+                          locked_until = case when failed_logins + 1 >= $2 then $3 else null end
+          where id = $1 returning failed_logins`,
+        [row.id, MAX_FAILED, until],
+      );
+      const failed = counted[0]?.failed_logins ?? 0;
+      if (failed >= MAX_FAILED) noteSignIn("LOCKED", row.username, address, `${failed} wrong passwords; locked for ${LOCK_MINUTES} minutes`);
       return reject("bad password");
     }
 
@@ -312,6 +324,15 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     });
 
     return { user };
+  };
+
+  app.post("/api/v1/auth/login", async (request, reply) => {
+    const done: (() => void)[] = [];
+    try {
+      return await signIn(request, reply, done);
+    } finally {
+      for (const finished of done) finished();
+    }
   });
 
   /**
