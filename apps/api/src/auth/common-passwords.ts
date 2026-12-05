@@ -62,9 +62,10 @@ export function isGuessable(password: string): boolean {
 
   // "P@ssw0rd2026!" is "password" with decorations: take off the digits and
   // punctuation at either end, then read the look-alikes as letters.
-  const core = lower.replace(/^[\d\W_]+|[\d\W_]+$/g, "");
-  const plain = [...core].map((c) => LEET[c] ?? c).join("").replace(/[\W_]/g, "");
-  const letters = core.replace(/[\W_\d]/g, "");
+  // Letters of any alphabet are letters: only digits and punctuation come off.
+  const core = lower.replace(/^[^\p{L}\p{M}]+|[^\p{L}\p{M}]+$/gu, "");
+  const plain = [...core].map((c) => LEET[c] ?? c).join("").replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+  const letters = core.replace(/[^\p{L}\p{M}]/gu, "");
   if (allWords(plain) || (letters !== "" && allWords(letters))) return true;
 
   const compact = lower.replace(/[\s\-_.]/g, "");

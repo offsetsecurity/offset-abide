@@ -19,3 +19,16 @@ describe("passwords that are long and still guessable", () => {
     expect(validatePasswordStrength(p)).toBeNull();
   });
 });
+
+describe("passwords at the edges", () => {
+  it.each(["синие тюльпаны растут test", "حديقة الورد القديمة user", "ตะวันขึ้นทางทิศตะวันออก test"])("keeps a long passphrase in another alphabet: %s", (p) => {
+    expect(validatePasswordStrength(p)).toBeNull();
+  });
+
+  it("refuses an enormous one at once, rather than spending seconds on it", () => {
+    const huge = `a${"1".repeat(60_000)}b`;
+    const started = performance.now();
+    expect(validatePasswordStrength(huge)).toMatch(/at most 400/);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+});

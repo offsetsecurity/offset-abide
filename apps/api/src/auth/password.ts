@@ -31,9 +31,12 @@ export function needsRehash(hash: string): boolean {
 }
 
 const MIN_LENGTH = 12;
+/** The sign-in form takes no more, so a longer one could never be used. */
+const MAX_LENGTH = 400;
 
 export function validatePasswordStrength(plain: string): string | null {
   if (plain.length < MIN_LENGTH) return `Password must be at least ${MIN_LENGTH} characters.`;
+  if (plain.length > MAX_LENGTH) return `Password must be at most ${MAX_LENGTH} characters.`;
   if (/^\s|\s$/.test(plain)) return "Password must not start or end with a space.";
   if (isGuessable(plain)) return "That password is one of the first anyone would guess. Choose something else, such as a few unrelated words.";
   return null;
