@@ -151,10 +151,10 @@ export interface RunResult {
 export function run(
   cmd: string,
   args: string[],
-  { timeoutMs = 10 * 60_000, env, cwd }: { timeoutMs?: number; env?: NodeJS.ProcessEnv; cwd?: string } = {},
+  { timeoutMs = 10 * 60_000, env, cwd, uid, gid }: { timeoutMs?: number; env?: NodeJS.ProcessEnv; cwd?: string; uid?: number; gid?: number } = {},
 ): Promise<RunResult> {
   return new Promise((resolve) => {
-    const child = spawn(cmd, args, { env: env ?? process.env, cwd, windowsHide: true, shell: false });
+    const child = spawn(cmd, args, { env: env ?? process.env, cwd, uid, gid, windowsHide: true, shell: false });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (c) => { stdout = (stdout + String(c)).slice(-64_000); });
