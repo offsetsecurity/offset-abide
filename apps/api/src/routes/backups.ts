@@ -1,3 +1,4 @@
+import { noIdleTimeout } from "../lib/long-request.js";
 import type { FastifyInstance } from "fastify";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
@@ -36,6 +37,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/api/v1/backups", { preHandler: isAdmin }, async (request, reply) => {
     requireAuth(request);
+    noIdleTimeout(request);
     const backup = await createBackup("manual");
     await pruneBackups([backup.name]);
     await audit(request, { action: "Backup taken", entity: "backup", entityId: backup.name, after: backup });
@@ -46,6 +48,8 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/v1/backups/:name/download", { preHandler: isAdmin }, async (request, reply) => {
     requireAuth(request);
     const { name } = nameParam.parse(request.params);
+    // A large backup on a slow line may pause for longer than the idle limit.
+    noIdleTimeout(request);
     const path = await backupPath(name).catch(translate);
     await audit(request, { action: "Backup downloaded", entity: "backup", entityId: name });
     return reply
@@ -57,6 +61,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/api/v1/backups/upload", { preHandler: isAdmin }, async (request, reply) => {
     requireAuth(request);
+    noIdleTimeout(request);
     const file = await request.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
     if (!file) throw badRequest("Choose a backup file to upload.");
 
@@ -81,6 +86,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
     requireAuth(request);
     const { name } = nameParam.parse(request.params);
     restoreBody.parse(request.body);
+    noIdleTimeout(request);
     const actor = { id: request.user.id, username: request.user.username };
 
     const result = await restoreBackup(name).catch(translate);
