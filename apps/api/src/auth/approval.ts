@@ -14,8 +14,11 @@ type Fields = Record<string, unknown>;
 const text = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
 
 /** `body` uses the request's names; `existing` the database row's, or nothing for a new record. */
-function changes(body: Fields, existing: Fields | undefined, name: string, column: string): boolean {
-  return body[name] !== undefined && text(body[name]) !== text(existing?.[column]) && text(body[name]) !== "";
+function changes(body: Fields, existing: Fields | undefined, name: string, column: string, stands = false): boolean {
+  if (body[name] === undefined || text(body[name]) === text(existing?.[column])) return false;
+  // Writing something is recording a decision. Blanking it is too, unless the
+  // decision itself is being withdrawn in the same save.
+  return text(body[name]) !== "" || stands;
 }
 
 const refuse = (what: string): never => {
@@ -25,11 +28,11 @@ const refuse = (what: string): never => {
 export function checkPolicyApproval(role: UserRole, body: Fields, existing?: Fields): void {
   if (role === "admin") return;
   const newlyApproved = body["status"] === "Approved" && existing?.["status"] !== "Approved";
-  if (newlyApproved || changes(body, existing, "approver", "approver") || changes(body, existing, "approvalDate", "approval_date")) {
+  const stands = text(body["status"] ?? existing?.["status"]) === "Approved";
+  if (newlyApproved || changes(body, existing, "approver", "approver", stands) || changes(body, existing, "approvalDate", "approval_date", stands)) {
     refuse("record that a policy is approved");
   }
-  const stays = text(body["status"] ?? existing?.["status"]) === "Approved";
-  if (existing && stays && changes(body, existing, "version", "version")) {
+  if (existing && stands && changes(body, existing, "version", "version")) {
     refuse("keep a new version of a policy marked Approved. Set it to Draft or In Review");
   }
 }
@@ -37,7 +40,8 @@ export function checkPolicyApproval(role: UserRole, body: Fields, existing?: Fie
 export function checkRiskAcceptance(role: UserRole, body: Fields, existing?: Fields): void {
   if (role === "admin") return;
   const newlyAccepted = body["status"] === "Accepted" && existing?.["status"] !== "Accepted";
-  if (newlyAccepted || changes(body, existing, "acceptedBy", "accepted_by") || changes(body, existing, "acceptedDate", "accepted_date")) {
+  const stands = text(body["status"] ?? existing?.["status"]) === "Accepted";
+  if (newlyAccepted || changes(body, existing, "acceptedBy", "accepted_by", stands) || changes(body, existing, "acceptedDate", "accepted_date", stands)) {
     refuse("record that a risk is accepted");
   }
 }
