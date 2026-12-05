@@ -1,3 +1,4 @@
+import { loadSmtp, verifySmtp, whyNotSendable } from "../mail/mailer.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -101,6 +102,19 @@ async function sendTemporaryPassword(identifier: string, ip: string, log: Logger
     );
     if (rows.length === 0) {
       await auditAnonymous(ip, "Password reset requested", `${identifier}: no such administrator`);
+      return;
+    }
+
+    // Nothing is issued unless it can be delivered. Issuing one cancels the
+    // temporary password before it, which with email down is the one just
+    // printed at the server console: the only way back in.
+    const smtp = await loadSmtp();
+    const reachable = whyNotSendable(smtp) === null ? await verifySmtp(smtp) : null;
+    if (!reachable?.sent) {
+      const why = whyNotSendable(smtp) ?? reachable?.reason ?? "the mail server did not answer";
+      for (const row of rows) {
+        await auditAnonymous(ip, "Password reset email failed", `${row.username}: ${why}`);
+      }
       return;
     }
 
