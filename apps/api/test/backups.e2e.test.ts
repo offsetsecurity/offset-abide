@@ -223,11 +223,15 @@ maybe("backups", () => {
       "create trigger wipe_the_trail after insert on audit_log begin delete from audit_log; end",
       "create view risk_titles as select title from risks",
       "drop trigger risks_touch; create trigger risks_touch after update on risks begin delete from users; end",
+      // SQLite runs this whatever the case of the word the file calls it by.
+      "create trigger disguised after insert on audit_log begin delete from audit_log; end; " +
+        "pragma writable_schema = on; update sqlite_master set type = 'Trigger' where name = 'disguised'; pragma writable_schema = off",
     ];
     for (const [i, sql] of planted.entries()) {
       const path = join(root, `planted-${i}.db`);
       writeFileSync(path, bytes);
       const file = new Database(path);
+      file.unsafeMode(true);
       file.exec(sql);
       file.close();
       const up = await uploadBackup(readFileSync(path));

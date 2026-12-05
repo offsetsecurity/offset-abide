@@ -269,10 +269,18 @@ export async function recoverMissingFiles(): Promise<{ missing: number; recovere
   return { missing, recovered };
 }
 
-/** Triggers and views by name, their wording with the spacing taken out. */
+/**
+ * Everything stored in a database that is not a plain table or index, by name,
+ * its wording with the spacing taken out. Judged on the statement SQLite will
+ * run, not on the "type" column beside it, which a file can spell as it likes.
+ */
 function storedCode(from: SqliteDatabase): Map<string, string> {
   const rows = from
-    .prepare("select name, sql from sqlite_master where type in ('trigger', 'view') or sql like 'create virtual table%'")
+    .prepare(
+      `select name, sql from sqlite_master
+        where sql is not null and lower(sql) not like 'create table%'
+          and lower(sql) not like 'create index%' and lower(sql) not like 'create unique index%'`,
+    )
     .all() as { name: string; sql: string | null }[];
   return new Map(rows.map((r) => [r.name, (r.sql ?? "").replace(/\s+/g, " ").trim()]));
 }
