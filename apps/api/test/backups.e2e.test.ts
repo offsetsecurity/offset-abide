@@ -217,6 +217,25 @@ maybe("backups", () => {
     expect(await riskTitles()).toEqual(["In the backup"]);
   });
 
+  it("refuses a backup that carries code of its own inside the database", async () => {
+    const bytes = readFileSync(join(backupDir, backupName));
+    const planted = [
+      "create trigger wipe_the_trail after insert on audit_log begin delete from audit_log; end",
+      "create view risk_titles as select title from risks",
+      "drop trigger risks_touch; create trigger risks_touch after update on risks begin delete from users; end",
+    ];
+    for (const [i, sql] of planted.entries()) {
+      const path = join(root, `planted-${i}.db`);
+      writeFileSync(path, bytes);
+      const file = new Database(path);
+      file.exec(sql);
+      file.close();
+      const up = await uploadBackup(readFileSync(path));
+      expect(up.statusCode).toBe(400);
+      expect(up.json().error).toMatch(/not made by Offset/);
+    }
+  });
+
   it("refuses, before changing anything, every file it should", async () => {
     const before = await riskTitles();
     const bytes = readFileSync(join(backupDir, backupName));
