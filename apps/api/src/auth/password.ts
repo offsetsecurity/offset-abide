@@ -1,4 +1,5 @@
 import argon2 from "argon2";
+import { isGuessable } from "./common-passwords.js";
 
 /**
  * Argon2id with OWASP-recommended parameters (2024): 19 MiB memory, 2 passes.
@@ -34,5 +35,6 @@ const MIN_LENGTH = 12;
 export function validatePasswordStrength(plain: string): string | null {
   if (plain.length < MIN_LENGTH) return `Password must be at least ${MIN_LENGTH} characters.`;
   if (/^\s|\s$/.test(plain)) return "Password must not start or end with a space.";
+  if (isGuessable(plain)) return "That password is one of the first anyone would guess. Choose something else, such as a few unrelated words.";
   return null;
 }
