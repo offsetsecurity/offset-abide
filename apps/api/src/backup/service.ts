@@ -269,6 +269,38 @@ export async function recoverMissingFiles(): Promise<{ missing: number; recovere
   return { missing, recovered };
 }
 
+/**
+ * Everything stored in a database that is not a plain table or index, by name,
+ * its wording with the spacing taken out. Judged on the statement SQLite will
+ * run, not on the "type" column beside it, which a file can spell as it likes.
+ */
+function storedCode(from: SqliteDatabase): Map<string, string> {
+  const rows = from
+    .prepare(
+      `select name, sql from sqlite_master
+        where sql is not null and lower(sql) not like 'create table%'
+          and lower(sql) not like 'create index%' and lower(sql) not like 'create unique index%'`,
+    )
+    .all() as { name: string; sql: string | null }[];
+  return new Map(rows.map((r) => [r.name, (r.sql ?? "").replace(/\s+/g, " ").trim()]));
+}
+
+/**
+ * A database can carry code that runs by itself: a trigger fires on every
+ * write. A restored file must hold only what this product's own migrations
+ * put there, or whoever made the file keeps running inside the database.
+ */
+async function ownCodeOnly(file: SqliteDatabase, applied: string[]): Promise<boolean> {
+  const clean = new Database(":memory:");
+  try {
+    for (const name of [...applied].sort()) clean.exec(await readFile(join(MIGRATIONS_DIR, name), "utf8"));
+    const expected = storedCode(clean);
+    return [...storedCode(file)].every(([name, sql]) => expected.get(name) === sql);
+  } finally {
+    clean.close();
+  }
+}
+
 export async function inspectBackup(path: string): Promise<BackupMeta | null> {
   let file: SqliteDatabase | undefined;
   try {
@@ -303,6 +335,9 @@ export async function inspectBackup(path: string): Promise<BackupMeta | null> {
     const applied = (file.prepare("select name from schema_migrations").all() as { name: string }[]).map((r) => r.name);
     if (applied.some((n) => !known.has(n))) {
       refuse("That backup was made by a newer version of Offset. Update this server first, then restore it.");
+    }
+    if (!(await ownCodeOnly(file, applied))) {
+      refuse("That backup has database triggers or views that were not made by Offset, so it has not been used.");
     }
 
     // The right product. A backup from another framework would put the wrong
