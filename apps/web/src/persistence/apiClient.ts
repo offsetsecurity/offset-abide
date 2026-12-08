@@ -916,6 +916,8 @@ export interface ManagedUser {
   disabled: number;
   last_login_at: string | null;
   locked_until: string | null;
+  /** 1 while some address is locked out of this account. */
+  address_locked?: number;
   failed_logins: number;
   created_at: string;
   /** 1 while an invitation has been sent that can still be used. */

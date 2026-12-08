@@ -235,8 +235,10 @@ maybe("password reset", { timeout: 60_000 }, () => {
   });
 
   it("gets a locked-out administrator back in, and the new password replaces the old", async () => {
-    for (let i = 0; i < 5; i++) await login("admin", "wrong-password-entirely");
-    expect((await login("admin", OLD_PASSWORD)).statusCode).toBe(401); // locked
+    const guesser = (password: string) =>
+      app.inject({ method: "POST", url: "/api/v1/auth/login", remoteAddress: "10.200.0.1", payload: { username: "admin", password } });
+    for (let i = 0; i < 5; i++) await guesser("wrong-password-entirely");
+    expect((await guesser(OLD_PASSWORD)).statusCode).toBe(401); // that address is locked out
 
     // A session opened earlier, which choosing a new password must end.
     const elsewhere = adminSession;

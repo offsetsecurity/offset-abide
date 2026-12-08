@@ -763,10 +763,11 @@ keeps the history.
 
 If somebody is locked out after too many wrong passwords, **Unlock** clears it.
 
-Two limits stop password guessing. Five wrong passwords lock that account for
-15 minutes. Twenty failed sign-ins from one address, to any accounts, block
-that address for 15 minutes, so one computer cannot guess at everyone's
-password or lock everyone out.
+Limits stop password guessing. Five wrong passwords from one computer's address
+lock that address out of the account for 15 minutes; the owner can still sign in
+from elsewhere. Twenty failed sign-ins from one address, to any accounts, block
+that address for 15 minutes. Fifty wrong passwords for one account, from all
+addresses together, lock the account for 15 minutes.
 
 ---
 

@@ -17,10 +17,16 @@ import {
 } from "../auth/temporary.js";
 import { ownPasswordChanged, temporaryPassword } from "../mail/notify.js";
 import {
-  ADDRESS_MAX_FAILED, ADDRESS_WINDOW_MINUTES, addressFull, beingChecked, checkingStarted, noteAddressFailure,
+  ADDRESS_MAX_FAILED, ADDRESS_WINDOW_MINUTES, ADDRESS_ACCOUNT_MAX_FAILED, addressFull, beingChecked, checkingStarted, clearPairs, noteAddressFailure, notePairFailure, pairFailures,
 } from "../auth/address-limit.js";
 
-const MAX_FAILED = 5;
+const MAX_FAILED = ADDRESS_ACCOUNT_MAX_FAILED;
+/**
+ * Wrong passwords from all addresses together before the account itself locks:
+ * the backstop against guessing spread over many addresses. It takes ten of
+ * them, each stopping at five.
+ */
+const ACCOUNT_MAX_FAILED = 50;
 const LOCK_MINUTES = 15;
 
 /**
@@ -219,9 +225,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     if (addressFull(address)) {
       throw new HttpError(429, `Too many failed sign-ins from this address. Try again in ${ADDRESS_WINDOW_MINUTES} minutes.`);
     }
-    const account = row ? `account:${row.id}` : "";
-    // No more checks at once for an account than it has guesses left.
-    const crowded = Boolean(row) && beingChecked(account) >= Math.max(1, MAX_FAILED - row!.failed_logins);
+    const account = row ? `account:${row.id}|${address}` : "";
+    // No more checks at once, for an account from an address, than it has guesses left.
+    const crowded = Boolean(row) && beingChecked(account) >= Math.max(1, MAX_FAILED - pairFailures(row!.id, address));
     done.push(checkingStarted(`address:${address}`, ...(row && !crowded ? [account] : [])));
 
     // What the trail records as the name tried. Only a real account's name:
@@ -256,7 +262,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     }
     if (row.disabled) return reject("account disabled");
     if (crowded) return reject("too many attempts at once");
-    const locked = Boolean(row.locked_until && row.locked_until > nowIso());
+    const pairLocked = pairFailures(row.id, address) >= MAX_FAILED;
+    const locked = pairLocked || Boolean(row.locked_until && row.locked_until > nowIso());
 
     // The real password, unless the account is locked out.
     let ok = !locked && (await verifyPassword(row.password_hash, body.password));
@@ -281,14 +288,21 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       // Added to in the database, not to the number read earlier: several
       // failures finishing together must each count.
       const until = new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString();
+      // A lock that has run out starts the count again; otherwise one guess a
+      // quarter of an hour would keep the account shut for ever.
       const { rows: counted } = await query<{ failed_logins: number }>(
-        `update users set failed_logins = failed_logins + 1,
-                          locked_until = case when failed_logins + 1 >= $2 then $3 else null end
+        `update users set
+            failed_logins = case when locked_until <= $4 then 1 else failed_logins + 1 end,
+            locked_until = case when locked_until <= $4 then null
+                                when failed_logins + 1 >= $2 then $3 else null end
           where id = $1 returning failed_logins`,
-        [row.id, MAX_FAILED, until],
+        [row.id, ACCOUNT_MAX_FAILED, until, nowIso()],
       );
       const failed = counted[0]?.failed_logins ?? 0;
-      if (failed >= MAX_FAILED) noteSignIn("LOCKED", row.username, address, `${failed} wrong passwords; locked for ${LOCK_MINUTES} minutes`);
+      if (notePairFailure(row.id, address) === MAX_FAILED) {
+        noteSignIn("LOCKED", row.username, address, `${MAX_FAILED} wrong passwords; this address is locked out of the account for ${LOCK_MINUTES} minutes`);
+      }
+      if (failed >= ACCOUNT_MAX_FAILED) noteSignIn("LOCKED", row.username, address, `${failed} wrong passwords; locked for ${LOCK_MINUTES} minutes`);
       return reject("bad password");
     }
 
@@ -302,6 +316,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       "update users set failed_logins = 0, locked_until = null, last_login_at = $2 where id = $1",
       [row.id, nowIso()],
     );
+
+    clearPairs(row.id, address);
 
     const user: SessionUser = {
       id: row.id,
@@ -393,6 +409,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       [request.user.id, await hashPassword(body.newPassword)],
     );
     await spendAll(request.user.id);
+    clearPairs(request.user.id);
     await afterPasswordChange(request.user.id, request.sessionId);
 
     await audit(request, {
