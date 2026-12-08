@@ -80,6 +80,13 @@ const schema = z.object({
   FIELD_ENC_KEY: z.string().min(16),
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(12),
 
+  // Slow and stalled requests. A connection that says nothing is closed after
+  // the idle time; a request body has the body time to arrive in full; a whole
+  // request, a multi-gigabyte backup upload included, has the request time.
+  SOCKET_IDLE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(3_600_000).default(300_000),
+  REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(86_400_000).default(3_600_000),
+  BODY_TIMEOUT_MS: z.coerce.number().int().min(1000).max(86_400_000).default(600_000),
+
   // ── background worker ─────────────────────────────────────────────────────
   /** How often the worker looks for due work. */
   WORKER_POLL_SECONDS: z.coerce.number().int().min(5).max(3600).default(30),

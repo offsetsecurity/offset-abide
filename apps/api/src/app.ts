@@ -44,6 +44,7 @@ import { templateRoutes } from "./routes/templates.js";
 import { readinessRoutes } from "./routes/readiness.js";
 import { settingsOverviewRoutes } from "./routes/settings-overview.js";
 import { restoreInProgress } from "./backup/service.js";
+import { startBodyTimer, stopBodyTimer } from "./lib/long-request.js";
 import type { TlsOptions } from "./tls/certificate.js";
 import { dualServerFactory } from "./tls/server.js";
 
@@ -61,6 +62,9 @@ export interface BuildOptions {
   https?: TlsOptions;
   /** Filled with every route and the roles its guard allows; used by the access tests. */
   routeTable?: { method: string; url: string; allowed: readonly string[] | null }[];
+  /** Shorter limits for the tests; otherwise from the settings. */
+  socketIdleTimeoutMs?: number;
+  bodyTimeoutMs?: number;
 }
 
 export async function buildApp(options: BuildOptions = {}): Promise<FastifyInstance> {
@@ -88,7 +92,19 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
 
   const app = Fastify({
     ...logging,
-    ...(options.https ? { serverFactory: dualServerFactory(options.https) } : {}),
+    ...(options.https
+      ? {
+          serverFactory: dualServerFactory(options.https, {
+            idleMs: options.socketIdleTimeoutMs ?? config.SOCKET_IDLE_TIMEOUT_MS,
+            requestMs: config.REQUEST_TIMEOUT_MS,
+          }),
+        }
+      : {}),
+    // A connection that goes quiet, or a request that never finishes arriving,
+    // is closed. Without these anyone who can reach the port could hold
+    // connections for ever.
+    connectionTimeout: options.socketIdleTimeoutMs ?? config.SOCKET_IDLE_TIMEOUT_MS,
+    requestTimeout: config.REQUEST_TIMEOUT_MS,
     // Only the proxies named in TRUST_PROXY; see config.ts for why not everyone.
     trustProxy:
       config.TRUST_PROXY === "true"
@@ -98,6 +114,15 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
           : config.TRUST_PROXY,
     genReqId: () => crypto.randomUUID(),
     bodyLimit: 2 * 1024 * 1024,
+  });
+
+  // A body that trickles in is cut off long before the whole-request limit.
+  const bodyMs = options.bodyTimeoutMs ?? config.BODY_TIMEOUT_MS;
+  app.addHook("onRequest", async (request) => startBodyTimer(request, bodyMs));
+  app.addHook("onResponse", async (request) => {
+    // Only once the body has all arrived: after an early refusal Node keeps
+    // reading the rest, and the limit must still end a trickle.
+    if (request.raw.complete) stopBodyTimer(request);
   });
 
   if (options.routeTable) {
