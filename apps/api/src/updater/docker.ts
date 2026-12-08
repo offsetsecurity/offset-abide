@@ -1,7 +1,8 @@
-import { chown, copyFile, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { parseRequest, readSmallJson, REQUEST_FILE } from "../update/files.js";
+import { restoreDatabase } from "./restore.js";
 import type { DockerArtifact } from "../update/release.js";
 import {
   errorText, getLocalJson, lastStatus, Logger, resolveTarget, run, settingsFromEnv, sleep, Status,
@@ -131,17 +132,6 @@ async function pull(ref: string): Promise<void> {
   if (r.code !== 0) throw new Error(`could not download ${ref}: ${r.stderr.trim().split("\n").pop()}`);
 }
 
-async function restoreDatabase(backup: string): Promise<void> {
-  const target = join(DATA, "offset.db");
-  await copyFile(join(BACKUPS, backup), `${target}.restoring`);
-  // The write-ahead log belongs to the database being replaced. Leaving it
-  // would replay the failed version's writes over the restored file.
-  await rm(`${target}-wal`, { force: true });
-  await rm(`${target}-shm`, { force: true });
-  await rename(`${target}.restoring`, target);
-  await chown(target, APP_UID, APP_UID);
-}
-
 /**
  * Replaces this container with one from the new updater image.
  *
@@ -210,8 +200,10 @@ async function update(request: NonNullable<ReturnType<typeof parseRequest>>): Pr
     await status.set("failed", `${errorText(err)}. Putting the previous version back.`);
     try {
       await editEnv({ OFFSET_IMAGE: previous["OFFSET_IMAGE"] ?? null, OFFSET_UPDATER_IMAGE: previous["OFFSET_UPDATER_IMAGE"] ?? null });
-      await compose("stop", "app", "worker");
-      await restoreDatabase(request.backup);
+      const stopped = await compose("stop", "app", "worker");
+      // Not while the application can still change those folders under us.
+      if (stopped.code !== 0) throw new Error(`could not stop the application: ${stopped.stderr.trim().split("\n").pop()}`);
+      await restoreDatabase(DATA, BACKUPS, request.backup, { uid: APP_UID, gid: APP_UID });
       await compose("up", "-d", "--no-deps", "app", "worker");
       const back = from !== "unknown" && (await waitForVersion(APP_URL, from, 180_000));
       await status.set(
