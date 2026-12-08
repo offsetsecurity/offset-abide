@@ -177,14 +177,18 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     if (strength) throw badRequest(strength);
 
     const hash = await hashPassword(body.password);
+    // Asked again in the same statement that writes: hashing the password
+    // takes long enough for several requests to have passed the count above.
     const { rows: created } = await query<UserRow>(
       `insert into users (id, username, name, email, role, auth_source, password_hash)
-       values ($1, $2, $3, $4, 'admin', 'local', $5)
+       select $1, $2, $3, $4, 'admin', 'local', $5
+        where not exists (select 1 from users)
        returning id, username, name, email, role`,
       [randomUUID(), body.username, body.name, body.email, hash],
     );
 
-    const user = created[0]!;
+    const user = created[0];
+    if (!user) throw new HttpError(409, "Setup has already been completed.");
     await auditAnonymous(request.ip, "Bootstrap admin created", user.username);
     await createSession(reply, user as SessionUser, {
       ip: request.ip,
