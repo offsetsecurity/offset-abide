@@ -47,7 +47,18 @@ db.pragma("synchronous = NORMAL");
 // today() in SQL is the organisation's today, the same date todayIso() gives
 // in code. date('now') would be UTC's, which is a day behind from midnight
 // until UTC catches up anywhere east of Greenwich.
-db.function("today", { deterministic: false }, () => todayIso());
+//
+// Queries call it several times for every row, and working a date out in a
+// named zone is slow in JavaScript, so the answer is kept for the second it
+// was worked out in: 5,000 rows once took seconds, with every other request
+// waiting behind them.
+let today = { second: -1, zone: "", date: "" };
+db.function("today", { deterministic: false }, () => {
+  const second = Math.floor(Date.now() / 1000);
+  const zone = process.env["TZ"] ?? "";
+  if (today.second !== second || today.zone !== zone) today = { second, zone, date: todayIso() };
+  return today.date;
+});
 
 export interface QueryResult<T = Record<string, unknown>> {
   rows: T[];
