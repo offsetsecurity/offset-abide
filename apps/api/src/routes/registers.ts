@@ -1,3 +1,4 @@
+import { checkPolicyApproval } from "../auth/approval.js";
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -65,6 +66,7 @@ export const policyRoutes = registerRoutes({
   table: "policies",
   label: "Policy",
   path: "policies",
+  authorise: checkPolicyApproval,
   orderBy: "t.name",
   shape: {
     name: z.string().min(1).max(300),
