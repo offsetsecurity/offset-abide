@@ -63,6 +63,14 @@ maybe("who may record an approval or an accepted risk", () => {
     expect((await send("sam", "PATCH", `/api/v1/risks/${id}`, { description: "more detail", status: "Accepted", acceptedBy: "Owner", acceptedDate: "2026-12-01" })).statusCode).toBe(200);
     expect((await send("sam", "PATCH", `/api/v1/risks/${id}`, { acceptedBy: "Somebody Else" })).statusCode).toBe(403);
   });
+
+  it("never leaves an accepted risk with nobody named", async () => {
+    const id = (await send("admin", "POST", "/api/v1/risks", { title: "R2", likelihood: 2, impact: 2, status: "Accepted", acceptedBy: "Owner" })).json().risk.id as string;
+    expect((await send("admin", "PATCH", `/api/v1/risks/${id}`, { acceptedBy: null })).statusCode).toBe(400);
+    expect((await send("admin", "PATCH", `/api/v1/risks/${id}`, { acceptedBy: "" })).statusCode).toBe(400);
+    // Moving it away from Accepted may clear the name.
+    expect((await send("admin", "PATCH", `/api/v1/risks/${id}`, { status: "Open", acceptedBy: null })).statusCode).toBe(200);
+  });
 });
 
 maybe("a contributor and a decision already recorded", () => {
