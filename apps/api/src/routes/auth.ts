@@ -11,6 +11,7 @@ import { requireAuth, isAdmin, canRead } from "../auth/rbac.js";
 import { audit, auditAnonymous } from "../audit/audit.js";
 import { noteSignIn } from "../lib/signin-log.js";
 import { badRequest, HttpError } from "../lib/errors.js";
+import { loadSmtp, verifySmtp, whyNotSendable } from "../mail/mailer.js";
 import {
   issuedInLastHour, issueTemporaryPassword, MAX_PER_HOUR, spendAll, TEMPORARY_MINUTES,
   useTemporaryPassword,
@@ -104,6 +105,19 @@ async function sendTemporaryPassword(identifier: string, ip: string, log: Logger
       return;
     }
 
+    // Nothing is issued unless it can be delivered. Issuing one cancels the
+    // temporary password before it, which with email down is the one just
+    // printed at the server console: the only way back in.
+    const smtp = await loadSmtp();
+    const reachable = whyNotSendable(smtp) === null ? await verifySmtp(smtp) : null;
+    if (!reachable?.sent) {
+      const why = whyNotSendable(smtp) ?? reachable?.reason ?? "the mail server did not answer";
+      for (const row of rows) {
+        await auditAnonymous(ip, "Password reset email failed", `${row.username}: ${why}`);
+      }
+      return;
+    }
+
     for (const row of rows) {
       if (!row.email.trim()) {
         await auditAnonymous(ip, "Password reset refused", `${row.username}: no email address`);
@@ -112,6 +126,20 @@ async function sendTemporaryPassword(identifier: string, ip: string, log: Logger
       await oneAtATime(row.id, async () => {
         if ((await issuedInLastHour(row.id)) >= MAX_PER_HOUR) {
           await auditAnonymous(ip, "Password reset refused", `${row.username}: too many requests this hour`);
+          return;
+        }
+
+        // A password printed at the server console has no address on it. It
+        // was asked for by somebody with the server in front of them, and a
+        // stranger at the sign-in page must not be able to cancel it, even
+        // when the email would go through (to a wrong address, say).
+        const { rows: fromConsole } = await query(
+          `select 1 from password_resets
+            where user_id = $1 and requested_ip is null and used_at is null and expires_at > $2`,
+          [row.id, nowIso()],
+        );
+        if (fromConsole.length) {
+          await auditAnonymous(ip, "Password reset refused", `${row.username}: one issued at the server is still waiting`);
           return;
         }
 
