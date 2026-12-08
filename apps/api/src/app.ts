@@ -168,8 +168,10 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     // temporary password read from somebody's inbox is never a way in to the
     // data itself.
     if (request.user?.mustChangePassword) {
-      const path = request.url.split("?")[0] ?? "";
-      if (path.startsWith("/api/") && !MUST_CHANGE_ALLOWED.has(path)) {
+      // The route the router matched, not the address as typed: the router
+      // decodes "/%61pi/" to "/api/", so the typed text can say anything.
+      const route = request.routeOptions.url ?? "";
+      if (route.startsWith("/api/") && !MUST_CHANGE_ALLOWED.has(route)) {
         throw new HttpError(403, "Choose a new password before continuing.");
       }
     }
