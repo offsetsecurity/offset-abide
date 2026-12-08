@@ -54,6 +54,8 @@ folders.
   temporary one is used, so nobody can lock an administrator out by typing
   their name into the form. The form answers the same way whether or not the
   account exists, and is limited to 5 requests per 15 minutes.
+- **Guessable passwords are refused:** a common word with numbers, a keyboard
+  run, a repeated block. The list is on your server; nothing is sent anywhere.
 - **Not built yet:** multi-factor authentication, and single sign-on (SAML or
   OpenID Connect). Both are on the roadmap.
 
