@@ -104,7 +104,7 @@ export function Users({ me }: { me: SessionUser }): VNode {
 
   const activeAdmins = (rows ?? []).filter((u) => u.role === "admin" && !u.disabled).length;
   const isLocked = (u: ManagedUser): boolean =>
-    Boolean(u.locked_until && new Date(u.locked_until) > new Date());
+    Boolean(u.address_locked) || Boolean(u.locked_until && new Date(u.locked_until) > new Date());
 
   async function run(action: () => Promise<unknown>, close?: () => void): Promise<void> {
     setBusy(true);

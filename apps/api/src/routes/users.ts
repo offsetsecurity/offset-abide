@@ -1,3 +1,4 @@
+import { ADDRESS_ACCOUNT_MAX_FAILED, anyPairLocked, clearPairs } from "../auth/address-limit.js";
 import type { FastifyInstance } from "fastify";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -103,7 +104,7 @@ async function otherActiveAdmins(excludingId: string): Promise<number> {
 export async function userRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/v1/users", { preHandler: isAdmin }, async () => {
     const { rows } = await query<UserRow>(`${SELECT} order by disabled, username`);
-    return { users: rows };
+    return { users: rows.map((u) => ({ ...u, address_locked: anyPairLocked(u.id, ADDRESS_ACCOUNT_MAX_FAILED) ? 1 : 0 })) };
   });
 
   app.post("/api/v1/users", { preHandler: isAdmin }, async (request, reply) => {
@@ -311,6 +312,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       await tx.query("delete from sessions where user_id = $1", [id]);
     });
 
+    clearPairs(id);
     const subject = await byId(id);
     // Sent even though the password itself is not in it. Somebody whose
     // password was changed without asking should hear about it.
@@ -343,6 +345,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
     const user = await byId(id);
 
     await query("update users set failed_logins = 0, locked_until = null where id = $1", [id]);
+    clearPairs(id);
     await audit(request, {
       action: "User unlocked",
       entity: "user",

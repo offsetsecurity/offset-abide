@@ -82,6 +82,50 @@ export function noteAddressFailure(address: string, now = Date.now()): number {
 }
 
 /** For tests. */
+/**
+ * Wrong passwords for one account from one address. The lock after five falls
+ * here, on whoever is guessing, so a stranger cannot shut the account's owner
+ * out. An address is the connection's own (or a trusted proxy's word for it),
+ * not something the caller can write.
+ */
+const pairs = new Map<string, Tally>();
+/** Wrong passwords from one address before it is locked out of the account. */
+export const ADDRESS_ACCOUNT_MAX_FAILED = 5;
+const pairKey = (userId: string, address: string): string => `${userId}|${address}`;
+
+export function pairFailures(userId: string, address: string, now = Date.now()): number {
+  const t = pairs.get(pairKey(userId, address));
+  return t && now - t.since < WINDOW_MS ? t.count : 0;
+}
+
+export function notePairFailure(userId: string, address: string, now = Date.now()): number {
+  if (pairs.size > 10_000) {
+    for (const [k, t] of pairs) if (now - t.since >= WINDOW_MS) pairs.delete(k);
+  }
+  const count = pairFailures(userId, address, now) + 1;
+  // The window runs from the latest failure, so the fifth locks for a full one.
+  pairs.set(pairKey(userId, address), { count, since: now });
+  return count;
+}
+
+/** After an unlock, a new password, or a successful sign-in from that address. */
+export function clearPairs(userId: string, address?: string): void {
+  if (address !== undefined) {
+    pairs.delete(pairKey(userId, address));
+    return;
+  }
+  for (const k of pairs.keys()) if (k.startsWith(`${userId}|`)) pairs.delete(k);
+}
+
+/** Whether any address is locked out of this account just now, for the People screen. */
+export function anyPairLocked(userId: string, atLeast: number, now = Date.now()): boolean {
+  for (const [k, t] of pairs) {
+    if (k.startsWith(`${userId}|`) && t.count >= atLeast && now - t.since < WINDOW_MS) return true;
+  }
+  return false;
+}
+
 export function resetAddressLimits(): void {
+  pairs.clear();
   tallies.clear();
 }

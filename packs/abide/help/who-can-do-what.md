@@ -55,6 +55,7 @@ it holds failed sign-ins and addresses, which are security information.
 
 ## Too many wrong passwords
 
-Five wrong passwords lock that account for 15 minutes. Twenty failed sign-ins
-from one address, to any accounts, block that address for 15 minutes, so one
-computer cannot guess at everyone's password or lock everyone out.
+Five wrong passwords from one address lock that address out of the account for
+15 minutes; the owner can still sign in from elsewhere. Twenty failed sign-ins
+from one address, to any accounts, block that address for 15 minutes. Fifty
+wrong passwords for one account, from all addresses, lock the account.
