@@ -42,6 +42,32 @@ export function addressBlocked(address: string, now = Date.now()): boolean {
   return (current(address, now)?.count ?? 0) >= ADDRESS_MAX_FAILED;
 }
 
+/**
+ * Sign-ins being checked right now. A password check takes tens of
+ * milliseconds, and an attempt is only known to have failed after it; counting
+ * the ones still being checked stops a burst walking past every limit.
+ */
+const checking = new Map<string, number>();
+
+export const beingChecked = (key: string): number => checking.get(key) ?? 0;
+
+/** Counts one attempt against each key until the returned function is called. */
+export function checkingStarted(...keys: string[]): () => void {
+  for (const k of keys) checking.set(k, beingChecked(k) + 1);
+  return () => {
+    for (const k of keys) {
+      const left = beingChecked(k) - 1;
+      if (left > 0) checking.set(k, left);
+      else checking.delete(k);
+    }
+  };
+}
+
+/** Failed and still-being-checked attempts together have used up the address's allowance. */
+export function addressFull(address: string, now = Date.now()): boolean {
+  return (current(address, now)?.count ?? 0) + beingChecked(`address:${address}`) >= ADDRESS_MAX_FAILED;
+}
+
 /** Counts one failure. Returns the count, so the caller can note the moment it reaches the limit. */
 export function noteAddressFailure(address: string, now = Date.now()): number {
   // Forget stale addresses now and then, so a scan from many addresses cannot
