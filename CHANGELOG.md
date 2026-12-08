@@ -17,6 +17,23 @@ Every release is numbered x.y.z, for example 1.4.2:
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Security (0.3.0)
+Please update.
+- **Only an administrator records an approval or a risk acceptance,** and an
+  accepted risk keeps the name of who accepted it.
+- **Sign-in limits are tighter.** They hold for attempts sent together, and the
+  lock falls on the address that is guessing.
+- **Easily guessed passwords are refused.**
+- **First run makes only one administrator,** and "Forgot password" no longer
+  replaces a password issued at the server.
+- **Temporary passwords, stalled connections, restored backups and the updater's
+  database restore** are each guarded more strictly.
+
+### Faster (0.3.0)
+- The evidence list stays quick on large registers.
+
 ### Changed
 - **Offset Abide is now open source,** under the Apache License 2.0. It is still
   free. You may use, change and share it. See `LICENSE`.

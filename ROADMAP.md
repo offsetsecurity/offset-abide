@@ -9,6 +9,8 @@ What is coming next. Dates are the quarter we plan to ship in.
   updated, smaller Docker images.
 - **October 2026, 0.2.34:** Docker installs keep evidence files across updates,
   and can keep their data in a folder you choose.
+- **December 2026, 0.3.0:** the same look as every Offset product, an Auditor
+  view, and security fixes.
 
 ## Planned for Q1 2027
 
