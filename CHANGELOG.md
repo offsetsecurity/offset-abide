@@ -17,6 +17,12 @@ Every release is numbered x.y.z, for example 1.4.2:
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-09
+
+### Security (0.3.1)
+- A crafted certificate file is refused at once instead of tying up the server.
+- Two components with published fixes updated.
+
 ## [0.3.0] - 2026-12-09
 
 ### Security (0.3.0)
