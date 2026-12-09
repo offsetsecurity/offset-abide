@@ -326,9 +326,22 @@ export const findingRoutes = registerRoutes({
    */
   validate(body, existing) {
     const status = body["status"] ?? existing?.["status"];
-    const description = body["description"] ?? existing?.["description"] ?? "";
-    if (status === "Closed" && !String(description).trim()) {
+    if (status !== "Closed") return;
+    // What will be saved: the new value when one was sent, even an empty one.
+    const saved = (key: string, column: string) =>
+      String((body[key] !== undefined ? body[key] : existing?.[column]) ?? "").trim();
+    if (!saved("description", "description")) {
       throw badRequest("A closed finding needs a description of what was done.");
+    }
+    const needed = [
+      ["actionTaken", "action_taken"], ["verification", "verification"], ["verifiedBy", "verified_by"],
+    ] as const;
+    // Findings closed before this rule can still be edited; their record cannot be emptied.
+    const closing = existing?.["status"] !== "Closed";
+    for (const [key, column] of needed) {
+      if (!saved(key, column) && (closing || String(existing?.[column] ?? "").trim())) {
+        throw badRequest("To close a finding, record the action taken, how it was checked and who checked it.");
+      }
     }
   },
 });
