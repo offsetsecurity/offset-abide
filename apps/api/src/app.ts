@@ -45,6 +45,7 @@ import { readinessRoutes } from "./routes/readiness.js";
 import { settingsOverviewRoutes } from "./routes/settings-overview.js";
 import { restoreInProgress } from "./backup/service.js";
 import { startBodyTimer, stopBodyTimer } from "./lib/long-request.js";
+import { badText } from "./lib/plain-text.js";
 import type { TlsOptions } from "./tls/certificate.js";
 import { dualServerFactory } from "./tls/server.js";
 
@@ -123,6 +124,11 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     // Only once the body has all arrived: after an early refusal Node keeps
     // reading the rest, and the limit must still end a trickle.
     if (request.raw.complete) stopBodyTimer(request);
+  });
+
+  app.addHook("preValidation", async (request) => {
+    const problem = badText(request.body);
+    if (problem) throw new HttpError(400, problem);
   });
 
   if (options.routeTable) {
