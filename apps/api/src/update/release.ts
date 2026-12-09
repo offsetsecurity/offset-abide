@@ -276,9 +276,15 @@ export interface FetchOptions {
 async function get(url: string, timeoutMs: number, maxBytes: number): Promise<Buffer> {
   const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), redirect: "follow" });
   if (!res.ok) throw new ReleaseError(`The update server answered ${res.status} for ${new URL(url).pathname}.`);
-  const body = Buffer.from(await res.arrayBuffer());
-  if (body.length > maxBytes) throw new ReleaseError("The update server sent more than a manifest.");
-  return body;
+  // Counted as it arrives: reading it all first would let it fill the memory.
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of (res.body ?? []) as AsyncIterable<Uint8Array>) {
+    size += chunk.length;
+    if (size > maxBytes) throw new ReleaseError("The update server sent more than a manifest.");
+    parts.push(Buffer.from(chunk));
+  }
+  return Buffer.concat(parts);
 }
 
 /** Fetches `<url>` and `<url>.sig`, and returns the release only if the signature holds. */
