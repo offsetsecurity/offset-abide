@@ -110,8 +110,8 @@ export async function loadSession(request: FastifyRequest): Promise<void> {
     `select u.id, u.username, u.name, u.email, u.role, s.last_seen_at, s.must_change_password
        from sessions s
        join users u on u.id = s.user_id
-      where s.sid = $1 and s.expires_at > $2 and u.disabled = 0`,
-    [sid, nowIso()],
+      where s.sid = $1 and s.expires_at > $2 and s.created_at > $3 and u.disabled = 0`,
+    [sid, nowIso(), isoAgo(config.SESSION_MAX_HOURS * 3_600_000)],
   );
 
   const row = rows[0];
