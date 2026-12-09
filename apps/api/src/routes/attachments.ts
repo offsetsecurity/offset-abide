@@ -1,3 +1,4 @@
+import { assertUnchanged } from "../lib/unchanged.js";
 import type { FastifyInstance } from "fastify";
 import { createReadStream } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -141,6 +142,7 @@ export async function attachmentRoutes(app: FastifyInstance): Promise<void> {
     if (!row) throw notFound("That file is no longer attached.");
     const path = await pathOfStored(row.file_key);
     if (!path) throw notFound("That file is missing from storage.");
+    await assertUnchanged(path, row.file_sha256);
 
     reply
       .header("content-type", "application/octet-stream")
