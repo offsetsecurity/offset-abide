@@ -45,6 +45,7 @@ import { readinessRoutes } from "./routes/readiness.js";
 import { settingsOverviewRoutes } from "./routes/settings-overview.js";
 import { restoreInProgress } from "./backup/service.js";
 import { startBodyTimer, stopBodyTimer } from "./lib/long-request.js";
+import { audit } from "./audit/audit.js";
 import type { TlsOptions } from "./tls/certificate.js";
 import { dualServerFactory } from "./tls/server.js";
 
@@ -204,6 +205,14 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
 
   app.setErrorHandler((err, request, reply) => {
     if (err instanceof HttpError) {
+      // Somebody signed in asking for what they may not have is worth knowing.
+      if (err.statusCode === 403 && request.user) {
+        void audit(request, {
+          action: "Request refused",
+          entity: "request",
+          entityId: `${request.method} ${request.routeOptions.url ?? ""}`,
+        });
+      }
       if (err.statusCode >= 500) request.log.error({ err }, err.message);
       return reply.code(err.statusCode).send({ error: err.message, detail: err.detail });
     }

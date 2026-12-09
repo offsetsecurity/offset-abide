@@ -307,6 +307,7 @@ export async function evidenceRoutes(app: FastifyInstance): Promise<void> {
       .header("content-disposition", attachmentHeader(name))
       .header("x-content-type-options", "nosniff");
 
+    await audit(request, { action: "Evidence file downloaded", entity: "evidence", entityId: id, after: { file: name } });
     return reply.send(createReadStream(path));
   });
 
