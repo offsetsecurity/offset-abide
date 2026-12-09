@@ -43,9 +43,9 @@ import { threadRoutes } from "./routes/thread.js";
 import { templateRoutes } from "./routes/templates.js";
 import { readinessRoutes } from "./routes/readiness.js";
 import { settingsOverviewRoutes } from "./routes/settings-overview.js";
+import { badText } from "./lib/plain-text.js";
 import { restoreInProgress } from "./backup/service.js";
 import { startBodyTimer, stopBodyTimer } from "./lib/long-request.js";
-import { badText } from "./lib/plain-text.js";
 import type { TlsOptions } from "./tls/certificate.js";
 import { dualServerFactory } from "./tls/server.js";
 
