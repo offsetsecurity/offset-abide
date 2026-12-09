@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { canRead } from "../auth/rbac.js";
 import { audit } from "../audit/audit.js";
-import { notFound } from "../lib/errors.js";
+import { HttpError, notFound } from "../lib/errors.js";
 import { packMeta } from "../lib/pack.js";
 import { REPORTS, renderReport } from "../reports/definitions.js";
 import { todayIso } from "../lib/time.js";
@@ -17,6 +17,10 @@ import { todayIso } from "../lib/time.js";
  */
 
 const idParam = z.object({ id: z.string().max(60) });
+
+/** Building a report holds the whole server for a moment, so each person gets two at once. */
+const AT_ONCE = 2;
+const building = new Map<string, number>();
 
 /** Only offer what this product's framework actually has. */
 async function available(): Promise<typeof REPORTS> {
@@ -44,7 +48,18 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
     if (!spec) throw notFound("No such report.");
 
     const who = request.user?.name ?? request.user?.username ?? "unknown";
-    const pdf = await renderReport(spec, who);
+    const asker = request.user?.id ?? request.ip;
+    const now = building.get(asker) ?? 0;
+    if (now >= AT_ONCE) throw new HttpError(429, "Two of your reports are still being made. Try again in a moment.");
+    building.set(asker, now + 1);
+    let pdf: Buffer;
+    try {
+      pdf = await renderReport(spec, who);
+    } finally {
+      const left = (building.get(asker) ?? 1) - 1;
+      if (left > 0) building.set(asker, left);
+      else building.delete(asker);
+    }
 
     await audit(request, {
       action: "Report generated",
