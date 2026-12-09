@@ -25,6 +25,12 @@ services:
       target: runtime
       args:
         PRODUCT: ${PRODUCT:-abide}
+    # The server needs none of Linux's special rights, may not gain any, and
+    # writes only to its volumes and /tmp.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     # OFFSET_IMAGE is written by the updater, naming the new release by digest.
     # Until the first update it is unset and the locally built image is used.
     image: ${OFFSET_IMAGE:-offset-${PRODUCT:-abide}:${APP_VERSION:-0.1.0}}
@@ -78,6 +84,12 @@ services:
     # this picks up the result.
     image: ${OFFSET_IMAGE:-offset-${PRODUCT:-abide}:${APP_VERSION:-0.1.0}}
     command: ["node", "dist/worker.js"]
+    # The server needs none of Linux's special rights, may not gain any, and
+    # writes only to its volumes and /tmp.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     env_file: [.env]
     # It listens on nothing, so the image's HTTP health check would mark it
@@ -110,6 +122,8 @@ services:
   # reach anything the updater writes.
   updater:
     profiles: [updates]
+    # It needs root's rights for the Docker socket, but never more than it starts with.
+    security_opt: ["no-new-privileges:true"]
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
