@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from "node:fs";
 import Database, { type Database as SqliteDatabase } from "better-sqlite3";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -414,6 +415,7 @@ export async function restoreBackup(name: string): Promise<RestoreResult> {
   restoring = true;
   const dir = backupDir();
   const working = join(dir, `.restore-${stamp()}.db`);
+  const staged: string[] = [];
   try {
     // A private copy to take the documents out of, so the live database never
     // holds them.
@@ -425,7 +427,9 @@ export async function restoreBackup(name: string): Promise<RestoreResult> {
     }
 
     const copy = new Database(working);
-    const documents: { key: string; data: Buffer }[] = [];
+    // Each document goes to disk beside its place as it is read, rather than
+    // all of them into memory: a large backup would not fit.
+    const documents: string[] = [];
     try {
       const hasFiles = copy.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(FILES_TABLE);
       if (hasFiles) {
@@ -433,7 +437,11 @@ export async function restoreBackup(name: string): Promise<RestoreResult> {
           key: string; sha256: string; data: Buffer;
         }>) {
           if (isValidKey(row.key) && createHash("sha256").update(row.data).digest("hex") === row.sha256) {
-            documents.push({ key: row.key, data: Buffer.from(row.data) });
+            const path = pathFor(row.key);
+            mkdirSync(dirname(path), { recursive: true });
+            writeFileSync(`${path}.restoring`, row.data);
+            documents.push(row.key);
+            staged.push(`${path}.restoring`);
           }
         }
       }
@@ -455,12 +463,10 @@ export async function restoreBackup(name: string): Promise<RestoreResult> {
     }
     await migrate();
 
-    // Documents: write each one, then remove those nothing refers to any more.
-    // Anything removed is in the safety backup taken above.
-    for (const doc of documents) {
-      const path = pathFor(doc.key);
-      await mkdir(dirname(path), { recursive: true });
-      await writeFile(`${path}.restoring`, doc.data);
+    // Documents: put each in place, then remove those nothing refers to any
+    // more. Anything removed is in the safety backup taken above.
+    for (const key of documents) {
+      const path = pathFor(key);
       await rename(`${path}.restoring`, path);
     }
     const referenced = new Set(
@@ -481,6 +487,8 @@ export async function restoreBackup(name: string): Promise<RestoreResult> {
     return { restored: name, safetyBackup: safety.name, evidenceFiles: documents.length };
   } finally {
     await rm(working, { force: true }).catch(() => undefined);
+    // Left only if the restore failed part way.
+    for (const path of staged) await rm(path, { force: true }).catch(() => undefined);
     restoring = false;
   }
 }
