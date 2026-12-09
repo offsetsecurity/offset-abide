@@ -9,8 +9,9 @@
   },
   "packageManager": "pnpm@9.12.3",
   "pnpm": {
-    "neverBuiltDependencies": [
-      "better-sqlite3"
+    "onlyBuiltDependencies": [
+      "argon2",
+      "esbuild"
     ],
     "overrides": {
       "brace-expansion@^5.0.0": "5.0.12",

@@ -14,7 +14,8 @@ ARG PRODUCT=align
 ENV PRODUCT=${PRODUCT}
 
 # better-sqlite3 13 carries a ready-made driver for Alpine (musl) in its
-# package, and pnpm is told never to compile it (package.json). The toolchain
+# package, and pnpm runs install scripts only for the packages package.json
+# names, which does not include it. The toolchain
 # is here for argon2, which compiles itself when it has no ready-made driver
 # for this Node. The build stage carries it; the runtime stage only receives
 # the finished .node binaries.
