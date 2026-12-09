@@ -102,11 +102,13 @@ WORKDIR /app
 #
 # Everything the application resolves for itself is relative to dist, so the
 # assets move with it: public one level up, pack two.
-COPY --from=build --chown=offset:offset /src/node_modules ./node_modules
-COPY --from=build --chown=offset:offset /src/apps/api/node_modules ./apps/api/node_modules
-COPY --from=build --chown=offset:offset /src/apps/api/dist ./apps/api/dist
-COPY --from=build --chown=offset:offset /src/dist/web/${PRODUCT} ./apps/api/public
-COPY --from=build --chown=offset:offset /src/packs/${PRODUCT} ./apps/api/pack
+# Owned by root, so the account the server runs as can read its own code and
+# not change it.
+COPY --from=build /src/node_modules ./node_modules
+COPY --from=build /src/apps/api/node_modules ./apps/api/node_modules
+COPY --from=build /src/apps/api/dist ./apps/api/dist
+COPY --from=build /src/dist/web/${PRODUCT} ./apps/api/public
+COPY --from=build /src/packs/${PRODUCT} ./apps/api/pack
 
 # Everything that has to outlive the container. Mount volumes over all four
 # or they die with it, and the first one is the database.
@@ -122,10 +124,10 @@ ENV DATABASE_URL=file:/app/data/offset.db \
 # /app/updates holds the handoff to the updater container. Created here so a
 # fresh named volume mounted over it starts owned by the application user.
 RUN mkdir -p /app/data /app/evidence /app/backups /app/logs /app/updates/request /app/updates/status \
- && chown -R offset:offset /app
+ && chown -R offset:offset /app/data /app/evidence /app/backups /app/logs /app/updates
 
 # The licence has to travel with the product, not just with the installer.
-COPY --chown=offset:offset LICENSE /app/LICENSE.txt
+COPY --chmod=644 LICENSE /app/LICENSE.txt
 
 USER offset
 # The application, not the workspace root. Everything it writes is named by an
