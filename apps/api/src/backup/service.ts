@@ -381,6 +381,8 @@ export async function inspectBackup(path: string): Promise<BackupMeta | null> {
 // ── restoring ────────────────────────────────────────────────────────────────
 
 let restoring = false;
+/** From the first moment of a restore, before anything else is held back. */
+let claimed = false;
 
 /** True while a restore is swapping the data. The application answers nothing else meanwhile. */
 export const restoreInProgress = (): boolean => restoring;
@@ -405,7 +407,18 @@ export interface RestoreResult {
  *  6. End every session: accounts are now as they were in the backup.
  */
 export async function restoreBackup(name: string): Promise<RestoreResult> {
-  if (restoring) refuse("A restore is already in progress.");
+  // Taken with no wait in between: checking the file takes long enough for a
+  // second restore to start beside the first.
+  if (claimed) refuse("A restore is already in progress.");
+  claimed = true;
+  try {
+    return await restoreClaimed(name);
+  } finally {
+    claimed = false;
+  }
+}
+
+async function restoreClaimed(name: string): Promise<RestoreResult> {
   const source = await backupPath(name);
   await inspectBackup(source);
 
