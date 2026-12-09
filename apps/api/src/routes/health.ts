@@ -18,13 +18,15 @@ export async function healthRoutes(app: FastifyInstance): Promise<void> {
   }));
 
   /** Readiness — can we actually serve traffic (database reachable). */
-  app.get("/api/v1/health/ready", async (_request, reply) => {
+  app.get("/api/v1/health/ready", async (request, reply) => {
     try {
       const db = await healthcheck();
       return { status: "ready", db };
     } catch (err) {
+      // The reason goes to the server's log; this answers anybody who asks.
+      request.log.error({ err }, "the database is not ready");
       reply.code(503);
-      return { status: "not_ready", error: (err as Error).message };
+      return { status: "not_ready" };
     }
   });
 }
