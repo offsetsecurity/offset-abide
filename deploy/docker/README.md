@@ -133,7 +133,10 @@ docker compose up -d --build
 ```
 
 That is for a copy built from source. With the published images, use
-**Settings, Updates**, or `docker compose pull` and then `docker compose up -d`.
+**Settings, Updates**. To do it by hand, put the new version number on the
+`OFFSET_IMAGE` and `OFFSET_UPDATER_IMAGE` lines in `.env` (an earlier update
+pins them to one version), then run `docker compose pull` and
+`docker compose up -d`.
 
 Take a backup from the **Backups** screen first. It holds the evidence documents
 too. The volumes are untouched by an update.
@@ -158,33 +161,43 @@ Five minutes, every time:
 Anything entered since the update is lost, so go back soon or not at all.
 An update from **Settings** that fails to start does this by itself.
 
-1. Stop it: `docker compose down`
-2. In `.env`, name the old version on both lines, for example:
+Versions up to 0.3.2 do not notice that the database is newer than they are.
+They start anyway and can damage it, so follow every step.
+
+1. **Before stopping anything**, list the copies of the database:
+
+   ```bash
+   docker compose run --rm --no-deps app ls -t /app/backups
+   ```
+
+   You need the one whose name starts `pre-update-` and **carries the date and
+   time of this update** (the time in the name is UTC). An older `pre-update-`
+   file belongs to an earlier update and would lose everything entered since.
+
+2. Stop it: `docker compose down`
+3. In `.env`, name the old version on both lines, for example:
 
    ```ini
    OFFSET_IMAGE=ghcr.io/offsetsecurity/offset-abide:0.3.2
    OFFSET_UPDATER_IMAGE=ghcr.io/offsetsecurity/offset-abide-updater:0.3.2
    ```
 
-3. Find the copy of the database from just before the update. Its name starts
-   `pre-update-`:
-
-   ```bash
-   docker compose run --rm --no-deps app ls -t /app/backups
-   ```
-
-4. Put it back, with its name in place of `NAME.db`:
+4. Put the copy back, with its name in place of `NAME.db`:
 
    ```bash
    docker compose run --rm --no-deps app sh -c "cp /app/backups/NAME.db /app/data/offset.db && rm -f /app/data/offset.db-wal /app/data/offset.db-shm"
    ```
 
+   Only ever do this with a `pre-update-` file. The other backups also hold the
+   evidence documents and must be restored from the **Backups** screen; copied
+   over the database, they stop all later backups from working.
+
 5. Start it: `docker compose up -d`
 
-If there is no `pre-update-` copy, the new version did not change the database:
-do steps 1, 2 and 5 only. If the old version then says the database was last
-used by a newer version, it did change, and you need a copy from before the
-update: any backup taken before it will do.
+**If there is no copy from this update.** An update made by hand takes one only
+when the new version changes the database, and then `docker compose logs app`
+says `Copied the database to ...`. If it never said so, nothing was changed: do
+steps 2, 3 and 5. If it did and the file is gone, stay on the new version.
 
 ## Changing the two secrets
 
@@ -207,7 +220,9 @@ happens.
   docker compose run --rm --no-deps app rm /app/data/tls/certificate.json
   ```
 
-  Until you upload it again, the server answers over plain HTTP.
+  Until you upload it again, the server answers over plain HTTP. If other
+  computers can reach it, first put `127.0.0.1:` back in front of the port in
+  `compose.yaml`, and upload from the server itself.
 
 No records or evidence files are encrypted with either secret.
 
@@ -220,6 +235,9 @@ By itself, nothing. There is no telemetry and no automatic update check.
 | Your mail server | Only if you set up outgoing email: invitations, password resets, reminders, the daily digest. | No |
 | `github.com`, to read the list of releases | When an administrator presses the button that checks for updates, or installs one. | No |
 | `ghcr.io`, to download the new images | When an update is installed, or you run `docker compose pull`. | No |
+
+Downloads from both are passed on to addresses ending `.githubusercontent.com`,
+so a firewall has to allow those too.
 
 A server with no internet access works completely.
 
