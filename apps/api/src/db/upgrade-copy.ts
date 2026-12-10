@@ -41,19 +41,24 @@ async function readMarker(): Promise<Marker | null> {
  *  - if none did, the new copy replaces the last one, so they do not pile up.
  */
 export async function copyBeforeUpgrade(applied: number): Promise<string | null> {
+  // What this attempt has written, taken away again if it fails: a server that
+  // restarts on a full disk would otherwise leave one more every time.
+  const unfinished: string[] = [];
   try {
     const dir = folder();
     await mkdir(dir, { recursive: true });
 
     const last = await readMarker();
     const lastThere = last ? Boolean(await stat(join(dir, last.copy)).catch(() => null)) : false;
-    if (last && lastThere && last.version === APP_VERSION && applied > last.applied) return null;
+    if (last && lastThere && applied > last.applied) return null;
 
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const name = `pre-update-before-upgrade-${APP_VERSION}-${stamp}.db`;
     const partial = join(dir, `.${name}.partial`);
+    unfinished.push(partial);
     await backupTo(partial);
     await rename(partial, join(dir, name));
+    unfinished.push(join(dir, name));
     await writeFile(join(dir, MARKER), JSON.stringify({ copy: name, version: APP_VERSION, applied } satisfies Marker));
 
     if (last && lastThere && last.applied === applied && last.copy !== name) {
@@ -61,6 +66,7 @@ export async function copyBeforeUpgrade(applied: number): Promise<string | null>
     }
     return name;
   } catch (err) {
+    for (const path of unfinished) await rm(path, { force: true }).catch(() => undefined);
     throw new Error(
       `Could not make a copy of the database before upgrading it, so nothing was changed.\n` +
         `Check that ${folder()} can be written to and has room. (${(err as Error).message})`,

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
@@ -95,6 +95,10 @@ maybe("a copy of the database before an upgrade", () => {
     await expect(migrate()).rejects.toThrow(/0015_reminder_log\.sql failed/);
     const first = copies();
     await expect(migrate()).rejects.toThrow(/0015_reminder_log\.sql failed/);
+    // A newer release tried next finds the same half-changed database.
+    const note = join(backups, ".upgrade-in-progress.json");
+    writeFileSync(note, JSON.stringify({ ...JSON.parse(readFileSync(note, "utf8")), version: "0.0.1" }));
+    await expect(migrate()).rejects.toThrow(/0015_reminder_log\.sql failed/);
 
     expect(copies()).toEqual(first);
     inside(first[0]!, (copy) => {
@@ -114,9 +118,32 @@ maybe("a copy of the database before an upgrade", () => {
     expect(copies()).toHaveLength(before.length + 1);
   });
 
+  it("tells the worker to wait until every change is in", async () => {
+    const { upgradePending } = await import("../src/db/migrate.js");
+    expect(await upgradePending()).toBe(false);
+    db.exec("drop table reminder_log");
+    forget("0015");
+    expect(await upgradePending()).toBe(true);
+    await migrate();
+    expect(await upgradePending()).toBe(false);
+  });
+
+  it("leaves nothing behind when the copy fails part way", async () => {
+    clear();
+    const { mkdirSync } = await import("node:fs");
+    // A folder where the note about the copy is written, so writing it fails.
+    mkdirSync(join(backups, ".upgrade-in-progress.json"), { recursive: true });
+    db.exec("drop table reminder_log");
+    forget("0015");
+
+    for (let i = 0; i < 2; i++) await expect(migrate()).rejects.toThrow(/copy of the database/);
+    expect(readdirSync(backups)).toEqual([".upgrade-in-progress.json"]);
+    clear();
+    await migrate();
+  });
+
   it("stops the upgrade when the copy cannot be made", async () => {
     clear();
-    const { writeFileSync } = await import("node:fs");
     writeFileSync(backups, "a file where the folder should be");
     db.exec("drop table reminder_log");
     forget("0015");

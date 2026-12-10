@@ -37,6 +37,13 @@ export async function refuseNewerDatabase(): Promise<void> {
   }
 }
 
+/** True while the database still lacks a change this program has. */
+export async function upgradePending(): Promise<boolean> {
+  const { rows } = await query<{ name: string }>("select name from schema_migrations");
+  const done = new Set(rows.map((r) => r.name));
+  return (await readdir(MIGRATIONS_DIR)).some((f) => f.endsWith(".sql") && !done.has(f));
+}
+
 export async function migrate(
   /** A restore has just taken a full backup, so it asks for no second copy. */
   { copyFirst = true }: { copyFirst?: boolean } = {},
