@@ -1,3 +1,4 @@
+import { safeFileName } from "../src/lib/files.js";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
@@ -36,8 +37,13 @@ afterAll(async () => {
 maybe("typed text", () => {
   beforeAll(start, 60_000);
   const add = (body: object) => send("POST", "/api/v1/evidence", body);
-  it("refuses a line break in a name", async () => {
-    expect((await add({ name: "Report\r\nBcc: someone@example.test" })).statusCode).toBe(400);
+  it("joins a line break in a name into one line", async () => {
+    const res = await add({ name: "Report\r\nBcc: someone@example.test" });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().evidence.name).toBe("Report Bcc: someone@example.test");
+  });
+  it("takes the reversing mark out of a file name", () => {
+    expect(safeFileName("invoice\u202Efdp.exe")).toBe("invoicefdp.exe");
   });
   it("refuses a NUL and a mark that reverses the text", async () => {
     expect((await add({ name: "a\u0000b" })).statusCode).toBe(400);

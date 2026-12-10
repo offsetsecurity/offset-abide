@@ -43,7 +43,7 @@ import { threadRoutes } from "./routes/thread.js";
 import { templateRoutes } from "./routes/templates.js";
 import { readinessRoutes } from "./routes/readiness.js";
 import { settingsOverviewRoutes } from "./routes/settings-overview.js";
-import { badText } from "./lib/plain-text.js";
+import { badText, oneLine } from "./lib/plain-text.js";
 import { restoreInProgress } from "./backup/service.js";
 import { startBodyTimer, stopBodyTimer } from "./lib/long-request.js";
 import type { TlsOptions } from "./tls/certificate.js";
@@ -127,6 +127,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
   });
 
   app.addHook("preValidation", async (request) => {
+    oneLine(request.body);
     const problem = badText(request.body);
     if (problem) throw new HttpError(400, problem);
   });
