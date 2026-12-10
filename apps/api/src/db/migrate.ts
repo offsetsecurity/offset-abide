@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { db, pool, query } from "./pool.js";
+import { copyBeforeUpgrade, upgradeFinished } from "./upgrade-copy.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = join(here, "migrations");
@@ -36,7 +37,10 @@ export async function refuseNewerDatabase(): Promise<void> {
   }
 }
 
-export async function migrate(): Promise<{ applied: string[]; skipped: number }> {
+export async function migrate(
+  /** A restore has just taken a full backup, so it asks for no second copy. */
+  { copyFirst = true }: { copyFirst?: boolean } = {},
+): Promise<{ applied: string[]; skipped: number; copy: string | null }> {
   ensureLedger();
   await refuseNewerDatabase();
 
@@ -48,6 +52,10 @@ export async function migrate(): Promise<{ applied: string[]; skipped: number }>
 
   const applied: string[] = [];
   let skipped = 0;
+
+  // A new database has nothing in it to keep.
+  const pending = files.some((f) => !seen.has(f));
+  const copy = copyFirst && pending && seen.size ? await copyBeforeUpgrade(seen.size) : null;
 
   for (const file of files) {
     const sql = await readFile(join(MIGRATIONS_DIR, file), "utf8");
@@ -83,7 +91,8 @@ export async function migrate(): Promise<{ applied: string[]; skipped: number }>
     }
   }
 
-  return { applied, skipped };
+  if (applied.length) await upgradeFinished();
+  return { applied, skipped, copy };
 }
 
 const invokedDirectly = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
