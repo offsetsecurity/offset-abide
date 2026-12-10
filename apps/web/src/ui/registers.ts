@@ -244,10 +244,14 @@ export const findingRegister: RegisterSpec<RegisterRow> = {
     description: r["description"], controlIds: r["control_ids"] ?? [],
   }),
   // The server refuses this too; saying so here explains it next to the field.
-  validate: (d) =>
-    d["status"] === "Closed" && !String(d["description"] ?? "").trim()
-      ? "A closed finding needs a description of what was done."
-      : null,
+  validate: (d) => {
+    if (d["status"] !== "Closed") return null;
+    const empty = (key: string) => !String(d[key] ?? "").trim();
+    if (empty("description")) return "A closed finding needs a description of what was done.";
+    return "actionTaken" in d && ["actionTaken", "verification", "verifiedBy"].some(empty)
+      ? "To close a finding, record the action taken, how it was checked and who checked it."
+      : null;
+  },
 };
 
 /**
