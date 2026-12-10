@@ -132,8 +132,116 @@ git pull
 docker compose up -d --build
 ```
 
-Migrations run at start-up and are idempotent. The volumes are untouched by a
-rebuild. Take a backup first anyway — see above.
+That is for a copy built from source. With the published images, use
+**Settings, Updates**, or `docker compose pull` and then `docker compose up -d`.
+
+Take a backup from the **Backups** screen first. It holds the evidence documents
+too. The volumes are untouched by an update.
+
+When a new version has to change the database, it first copies it to the
+`backups` volume as `pre-update-before-upgrade-<version>-<date>.db`. The Backups
+screen lists it as **Before an update**. If the copy cannot be made, nothing is
+changed and the server does not start.
+
+## After an update
+
+Five minutes, every time:
+
+1. `docker compose ps` shows `app` as healthy and `worker` as running.
+2. Sign in. The version at **Settings, Overview** is the new one.
+3. Open a piece of evidence and download its file.
+4. `docker compose logs --tail=100 app worker` shows no errors.
+5. The next morning, the **Backups** screen has a backup from the night.
+
+## Going back to the version you had
+
+Anything entered since the update is lost, so go back soon or not at all.
+An update from **Settings** that fails to start does this by itself.
+
+1. Stop it: `docker compose down`
+2. In `.env`, name the old version on both lines, for example:
+
+   ```ini
+   OFFSET_IMAGE=ghcr.io/offsetsecurity/offset-abide:0.3.2
+   OFFSET_UPDATER_IMAGE=ghcr.io/offsetsecurity/offset-abide-updater:0.3.2
+   ```
+
+3. Find the copy of the database from just before the update. Its name starts
+   `pre-update-`:
+
+   ```bash
+   docker compose run --rm --no-deps app ls -t /app/backups
+   ```
+
+4. Put it back, with its name in place of `NAME.db`:
+
+   ```bash
+   docker compose run --rm --no-deps app sh -c "cp /app/backups/NAME.db /app/data/offset.db && rm -f /app/data/offset.db-wal /app/data/offset.db-shm"
+   ```
+
+5. Start it: `docker compose up -d`
+
+If there is no `pre-update-` copy, the new version did not change the database:
+do steps 1, 2 and 5 only. If the old version then says the database was last
+used by a newer version, it did change, and you need a copy from before the
+update: any backup taken before it will do.
+
+## Changing the two secrets
+
+Both are in `.env`. Keep a copy of that file somewhere safe. Change a secret
+only if somebody who should not have it may have seen it. After editing, run
+`docker compose up -d`.
+
+**`SESSION_SECRET`**: everybody is signed out and signs in again. Nothing else
+happens.
+
+**`FIELD_ENC_KEY`**: it locks the two passwords the server has to read back.
+
+- The **mail password** can no longer be read. Type it again under
+  **Settings, Outgoing email**.
+- If you uploaded a certificate as a **.pfx file** on the Settings screen, the
+  server **will not start**. Delete the stored certificate before you start it,
+  then upload it again:
+
+  ```bash
+  docker compose run --rm --no-deps app rm /app/data/tls/certificate.json
+  ```
+
+  Until you upload it again, the server answers over plain HTTP.
+
+No records or evidence files are encrypted with either secret.
+
+## What it connects to
+
+By itself, nothing. There is no telemetry and no automatic update check.
+
+| Connects to | When | Needed? |
+|---|---|---|
+| Your mail server | Only if you set up outgoing email: invitations, password resets, reminders, the daily digest. | No |
+| `github.com`, to read the list of releases | When an administrator presses the button that checks for updates, or installs one. | No |
+| `ghcr.io`, to download the new images | When an update is installed, or you run `docker compose pull`. | No |
+
+A server with no internet access works completely.
+
+## Something went wrong
+
+Start with `docker compose ps` and `docker compose logs --tail=100 app`.
+
+| What you see | What to do |
+|---|---|
+| `Invalid configuration:` and a list | Fix the lines it names in `.env`. |
+| `Refusing to start` and `no certificate is configured` | See "Before you expose it" above. |
+| `last used by a newer version of Offset` | Update to the newer version again, or follow "Going back" above. |
+| `Could not make a copy of the database before upgrading it` | The disk is full, or the `backups` folder cannot be written to. Fix that and start again. |
+| `The password of the uploaded certificate cannot be read` | `FIELD_ENC_KEY` changed. Put the old value back, or see "Changing the two secrets". |
+| `Migration ... failed` | Go back to the version you had, and send us the log. |
+| An administrator cannot sign in | `docker compose exec app node dist/admin/reset-password.js <username>` |
+
+If personal or health information may have been seen by somebody who should not
+have seen it: keep the `logs` volume and a backup as they are now, change both
+secrets, reset the administrators' passwords, and follow your organisation's
+incident procedure. A fault in the product itself is reported as
+[SECURITY.md](../../SECURITY.md) describes.
 
 ## Removing it
 
