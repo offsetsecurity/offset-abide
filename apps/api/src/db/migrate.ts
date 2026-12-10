@@ -17,8 +17,28 @@ function ensureLedger(): void {
   `);
 }
 
+/**
+ * Stops a program that is older than its database.
+ *
+ * A change this program has never heard of means a newer version has been
+ * here. Carrying on would read and write tables it does not understand.
+ */
+export async function refuseNewerDatabase(): Promise<void> {
+  const known = new Set((await readdir(MIGRATIONS_DIR)).filter((f) => f.endsWith(".sql")));
+  const { rows } = await query<{ name: string }>("select name from schema_migrations order by name");
+  const unknown = rows.map((r) => r.name).filter((name) => !known.has(name));
+  if (unknown.length) {
+    throw new Error(
+      `This database was last used by a newer version of Offset (it has ${unknown.join(", ")}).
+` +
+        `Update this server first. To stay on this version, put back the copy of the database taken before the update.`,
+    );
+  }
+}
+
 export async function migrate(): Promise<{ applied: string[]; skipped: number }> {
   ensureLedger();
+  await refuseNewerDatabase();
 
   const files = (await readdir(MIGRATIONS_DIR)).filter((f) => f.endsWith(".sql")).sort();
   const { rows } = await query<{ name: string; sha256: string }>(
