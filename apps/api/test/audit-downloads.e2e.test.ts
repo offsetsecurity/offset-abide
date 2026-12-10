@@ -53,6 +53,8 @@ maybe("the audit trail", { timeout: 60_000 }, () => {
   it("records a refused request", async () => {
     const reader = await person("reader", "readonly");
     expect((await send("GET", "/api/v1/users", undefined, reader)).statusCode).toBe(403);
+    // Asking again does not add a second line.
+    expect((await send("GET", "/api/v1/users", undefined, reader)).statusCode).toBe(403);
     await new Promise((r) => setTimeout(r, 200));
     expect(await count("Request refused")).toBe(1);
   });
