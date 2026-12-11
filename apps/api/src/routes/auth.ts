@@ -276,13 +276,18 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       await verifyPassword(await standInHash(), body.password);
       return reject("no such user");
     }
-    if (row.disabled) return reject("account disabled");
-    if (crowded) return reject("too many attempts at once");
+    // Each refusal pays for the same password check as a wrong guess, or the
+    // quick answer would say the account exists and is shut.
+    if (row.disabled || crowded) {
+      await verifyPassword(row.password_hash, body.password);
+      return reject(row.disabled ? "account disabled" : "too many attempts at once");
+    }
     const pairLocked = pairFailures(row.id, address) >= MAX_FAILED;
     const locked = pairLocked || Boolean(row.locked_until && row.locked_until > nowIso());
 
-    // The real password, unless the account is locked out.
-    let ok = !locked && (await verifyPassword(row.password_hash, body.password));
+    // Checked even when locked out, so that takes as long; the answer counts only when it is not.
+    const matches = await verifyPassword(row.password_hash, body.password);
+    let ok = !locked && matches;
 
     // Otherwise an administrator's temporary password, which works through a
     // lockout: being locked out is the usual reason for asking for one, and at
