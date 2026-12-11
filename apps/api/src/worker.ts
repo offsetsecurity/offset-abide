@@ -1,5 +1,6 @@
 import { config, product } from "./config.js";
 import { pool, query } from "./db/pool.js";
+import { refuseNewerDatabase } from "./db/migrate.js";
 import {
   buildLogger, captureCrashes, logStartupContext, recordCrash,
 } from "./lib/logging.js";
@@ -106,6 +107,8 @@ async function main(): Promise<void> {
   logStartupContext(logger, { product: product.name });
   await waitForSchema();
   if (stopping) return;
+  // An older worker must not run its jobs on a newer database either.
+  await refuseNewerDatabase();
 
   // A worker that died mid-job would otherwise leave it claimed for ever.
   const freed = await releaseStale();
