@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { canRead, isAdmin, requireAuth } from "../auth/rbac.js";
+import { canRead, isAdmin, requireAuth, requireRole } from "../auth/rbac.js";
 import { audit } from "../audit/audit.js";
 import { todayIso } from "../lib/time.js";
 import { loadSmtp, whyNotSendable } from "../mail/mailer.js";
@@ -31,14 +31,15 @@ const body = z
   .strict();
 
 export async function escalationRoutes(app: FastifyInstance): Promise<void> {
-  app.get("/api/v1/escalation", { preHandler: canRead }, async () => {
+  app.get("/api/v1/escalation", { preHandler: canRead }, async (request) => {
     const settings = await loadEscalation();
     const blocked = whyNotSendable(await loadSmtp());
     return {
       escalation: settings,
       schedule: { before: REMIND_BEFORE, repeatDays: CHAIN_REPEAT_DAYS },
       emailReady: blocked === null,
-      emailProblem: blocked,
+      // Why not is about the mail server, so it is for administrators.
+      emailProblem: request.user?.role === "admin" ? blocked : null,
     };
   });
 
@@ -61,7 +62,8 @@ export async function escalationRoutes(app: FastifyInstance): Promise<void> {
     return { escalation: after };
   });
 
-  app.get("/api/v1/escalation/log", { preHandler: canRead }, async (request) => {
+  // Who was written to, and what failed: not for read-only accounts.
+  app.get("/api/v1/escalation/log", { preHandler: requireRole("auditor") }, async (request) => {
     const q = z.object({ limit: z.coerce.number().int().min(1).max(1000).default(100) }).parse(request.query);
     return { log: await recentLog(q.limit) };
   });
