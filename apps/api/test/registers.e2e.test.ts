@@ -235,7 +235,8 @@ maybe("registers", () => {
 
     const good = await app.inject({
       method: "PATCH", url: `/api/v1/findings/${id}`, headers: auth(),
-      payload: { status: "Closed", description: "Quarterly review evidenced and signed off." },
+      payload: { status: "Closed", description: "Quarterly review evidenced and signed off.",
+        actionTaken: "Reviews put on the calendar.", verification: "Last quarter's sampled.", verifiedBy: "Internal audit" },
     });
     expect(good.statusCode).toBe(200);
   });
