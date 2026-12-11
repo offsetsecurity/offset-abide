@@ -146,6 +146,7 @@ export async function attachmentRoutes(app: FastifyInstance): Promise<void> {
       .header("content-type", "application/octet-stream")
       .header("content-disposition", attachmentHeader(row.file_name))
       .header("x-content-type-options", "nosniff");
+    await audit(request, { action: "File downloaded", entity: row.entity, entityId: row.entity_id, after: { file: row.file_name } });
     return reply.send(createReadStream(path));
   });
 

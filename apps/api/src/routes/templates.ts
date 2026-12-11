@@ -96,6 +96,7 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
     const doc = l?.manifest.documents.find((d) => d.file === file);
     if (!l || !doc) throw notFound("There is no such template.");
     const filled = await fillOne(doc, l);
+    await audit(request, { action: "Filled template downloaded", entity: "settings", entityId: "templates", after: { file } });
     return reply
       .header("content-type", CONTENT_TYPE[file.split(".").pop()!]!)
       .header("content-disposition", attachment(file))
