@@ -1,3 +1,4 @@
+import { assertUnchanged } from "../lib/unchanged.js";
 import type { FastifyInstance } from "fastify";
 import { createReadStream } from "node:fs";
 import {
@@ -292,14 +293,15 @@ export async function evidenceRoutes(app: FastifyInstance): Promise<void> {
    */
   app.get("/api/v1/evidence/:id/file", { preHandler: canRead }, async (request, reply) => {
     const { id } = idParam.parse(request.params);
-    const { rows } = await query<{ file_key: string | null; file_name: string | null }>(
-      "select file_key, file_name from evidence where id = $1",
+    const { rows } = await query<{ file_key: string | null; file_name: string | null; file_sha256: string | null }>(
+      "select file_key, file_name, file_sha256 from evidence where id = $1",
       [id],
     );
     if (!rows[0]) throw notFound("Evidence not found.");
 
     const path = await pathOfStored(rows[0].file_key);
     if (!path) throw notFound("No file is attached to this evidence.");
+    await assertUnchanged(path, rows[0].file_sha256);
 
     const name = rows[0].file_name ?? "attachment";
     reply
