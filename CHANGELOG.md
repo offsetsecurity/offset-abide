@@ -17,6 +17,37 @@ Every release is numbered x.y.z, for example 1.4.2:
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-12
+
+Fixes only. Please update.
+
+**Before you update**
+- Everyone is signed out once and signs in again.
+- A session now ends after 7 days, even if it is in constant use.
+- The tighter container settings reach new installs. On an existing install, take the new `compose.yaml`.
+
+### Security (0.3.3)
+- The database keeps only a fingerprint of each session.
+- Names and titles refuse hidden characters.
+- Read-only accounts no longer see the reminder log or mail errors.
+- Downloads and refused requests are recorded in the audit trail.
+- A stored file that has changed on disk is not handed out.
+- An SVG logo cannot pull in other files.
+- A locked or disabled account takes as long to refuse as any other.
+- "Forgot password" does not keep what was typed when it names nobody.
+- Browsers are told not to keep API answers.
+- The readiness check does not give out database error text.
+- Limits on failed sign-in counts, reports being built, and the size of the update check's answer.
+- In Docker the server cannot change its own code, runs with no extra Linux rights, and only named packages may run install scripts. Release images carry a record of how they were built.
+
+### Fixed (0.3.3)
+- The database is copied before an upgrade changes it.
+- An older version refuses to open a newer database.
+- Closing a finding needs the action, the check and who checked.
+- A database error during "Forgot password" no longer stops the server.
+- Only one restore runs at a time, and it uses less memory.
+- The Docker guide covers going back, changing the secrets, outgoing connections and problems.
+
 ## [0.3.2] - 2026-12-09
 
 ### Security
