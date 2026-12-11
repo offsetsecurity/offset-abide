@@ -453,7 +453,7 @@ export async function restoreBackup(name: string): Promise<RestoreResult> {
     } finally {
       stripped.close();
     }
-    await migrate();
+    await migrate({ copyFirst: false });
 
     // Documents: write each one, then remove those nothing refers to any more.
     // Anything removed is in the safety backup taken above.

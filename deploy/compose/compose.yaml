@@ -49,6 +49,9 @@ services:
     volumes:
       - data:/app/data
       - evidence:/app/evidence
+      # The application takes backups too, and copies the database here before
+      # an upgrade. The same volume as the worker's.
+      - backups:/app/backups
       - ./license.key:/app/license.key:ro
     # Deliberately not scaled. One writer keeps SQLite simple and is ample at
     # this size; scaling out means moving to a client/server database first.
