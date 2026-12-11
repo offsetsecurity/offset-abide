@@ -139,6 +139,11 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
       if (logo.kind === "image" && !/^data:image\/(png|jpeg);base64,/.test(logo.data)) {
         throw badRequest("The logo must be a PNG or JPEG image, or an SVG file.");
       }
+      // An <image> inside an SVG makes the report writer open whatever file
+      // it names on this server.
+      if (logo.kind === "svg" && /<\s*(?:[\w.-]+:)?image\b/i.test(logo.data)) {
+        throw badRequest("That SVG pulls in another picture. Export the logo as a single drawing, or as a PNG.");
+      }
       const bytes = sizeOf(logo.kind, logo.data);
       if (bytes > MAX_BYTES) {
         throw badRequest(`That file is ${Math.round(bytes / 1024)} KB. The limit is 512 KB.`);
