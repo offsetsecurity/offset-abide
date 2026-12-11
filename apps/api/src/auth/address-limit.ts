@@ -28,6 +28,22 @@ interface Tally {
 
 const tallies = new Map<string, Tally>();
 
+/** The most addresses remembered at once. Past it the oldest are forgotten. */
+export const MOST_REMEMBERED = 10_000;
+
+function keepWithin(map: Map<string, Tally>, now: number): void {
+  if (map.size < MOST_REMEMBERED) return;
+  for (const [k, t] of map) if (now - t.since >= WINDOW_MS) map.delete(k);
+  // All still fresh: make room by dropping those that arrived first.
+  for (const k of map.keys()) {
+    if (map.size < MOST_REMEMBERED) break;
+    map.delete(k);
+  }
+}
+
+/** For tests. */
+export const rememberedAddresses = (): number => tallies.size;
+
 function current(address: string, now: number): Tally | undefined {
   const t = tallies.get(address);
   if (t && now - t.since >= WINDOW_MS) {
@@ -70,11 +86,7 @@ export function addressFull(address: string, now = Date.now()): boolean {
 
 /** Counts one failure. Returns the count, so the caller can note the moment it reaches the limit. */
 export function noteAddressFailure(address: string, now = Date.now()): number {
-  // Forget stale addresses now and then, so a scan from many addresses cannot
-  // grow this without end.
-  if (tallies.size > 10_000) {
-    for (const [a, t] of tallies) if (now - t.since >= WINDOW_MS) tallies.delete(a);
-  }
+  if (!tallies.has(address)) keepWithin(tallies, now);
   const t = current(address, now) ?? { count: 0, since: now };
   t.count += 1;
   tallies.set(address, t);
@@ -99,9 +111,7 @@ export function pairFailures(userId: string, address: string, now = Date.now()):
 }
 
 export function notePairFailure(userId: string, address: string, now = Date.now()): number {
-  if (pairs.size > 10_000) {
-    for (const [k, t] of pairs) if (now - t.since >= WINDOW_MS) pairs.delete(k);
-  }
+  if (!pairs.has(pairKey(userId, address))) keepWithin(pairs, now);
   const count = pairFailures(userId, address, now) + 1;
   // The window runs from the latest failure, so the fifth locks for a full one.
   pairs.set(pairKey(userId, address), { count, since: now });

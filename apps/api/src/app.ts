@@ -46,6 +46,8 @@ import { settingsOverviewRoutes } from "./routes/settings-overview.js";
 import { badText, oneLine } from "./lib/plain-text.js";
 import { restoreInProgress } from "./backup/service.js";
 import { startBodyTimer, stopBodyTimer } from "./lib/long-request.js";
+import { audit } from "./audit/audit.js";
+import { firstLately } from "./audit/first-lately.js";
 import type { TlsOptions } from "./tls/certificate.js";
 import { dualServerFactory } from "./tls/server.js";
 
@@ -166,6 +168,15 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     reply.header("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
   });
 
+  // What the API answers is somebody's data: nothing on the way, the browser
+  // included, should keep a copy.
+  app.addHook("onSend", async (request, reply, payload) => {
+    if (request.routeOptions.url?.startsWith("/api/") && !reply.hasHeader("cache-control")) {
+      reply.header("cache-control", "no-store");
+    }
+    return payload;
+  });
+
   await app.register(cookie, { secret: config.SESSION_SECRET });
 
   // Uploaded evidence. The limit is declared here so the connection is cut
@@ -211,6 +222,14 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
 
   app.setErrorHandler((err, request, reply) => {
     if (err instanceof HttpError) {
+      // Somebody signed in asking for what they may not have is worth knowing.
+      if (err.statusCode === 403 && request.user && firstLately(`${request.user.id} ${request.method} ${request.routeOptions.url}`)) {
+        void audit(request, {
+          action: "Request refused",
+          entity: "request",
+          entityId: `${request.method} ${request.routeOptions.url ?? ""}`,
+        });
+      }
       if (err.statusCode >= 500) request.log.error({ err }, err.message);
       return reply.code(err.statusCode).send({ error: err.message, detail: err.detail });
     }

@@ -12,8 +12,9 @@ Email **security@offsetsecurity.net** with:
 Please do not open a public issue for security reports.
 
 **Our commitment:** acknowledgement within 3-5 business days, an assessment within
-10 business days, and a fix or documented mitigation within 90 days for confirmed
-issues. We will credit reporters who wish to be named.
+10 business days, and a fix or documented mitigation for confirmed issues within
+7 days if critical, 30 days if high, and 90 days otherwise. We will credit
+reporters who wish to be named.
 
 ## Supported versions
 
@@ -29,8 +30,9 @@ What the product does today. Nothing below is planned work.
 **Signing in**
 - Local accounts only. Passwords are hashed with Argon2id (OWASP parameters)
   and must be at least 12 characters.
-- Five wrong passwords lock an account for 15 minutes; twenty failed sign-ins
-  from one address pause that address for 15 minutes.
+- Five wrong passwords from one address lock that address out of the account for
+  15 minutes, and fifty from all addresses lock the account; twenty failed
+  sign-ins from one address pause that address for 15 minutes.
 - Multi-factor sign-in and single sign-on (OIDC/SAML) are **not** available.
   Where a second factor is required, put a sign-in gateway that provides one
   in front of the product.

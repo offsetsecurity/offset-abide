@@ -11,6 +11,7 @@ import { requireAuth, isAdmin, canRead } from "../auth/rbac.js";
 import { audit, auditAnonymous } from "../audit/audit.js";
 import { noteSignIn } from "../lib/signin-log.js";
 import { badRequest, HttpError } from "../lib/errors.js";
+import { oneAtATime } from "../lib/one-at-a-time.js";
 import { loadSmtp, verifySmtp, whyNotSendable } from "../mail/mailer.js";
 import {
   issuedInLastHour, issueTemporaryPassword, MAX_PER_HOUR, spendAll, TEMPORARY_MINUTES,
@@ -70,26 +71,6 @@ interface Logger {
 }
 
 /**
- * One reset at a time per account.
- *
- * The hourly limit is a count followed by an insert, with a password hash in
- * between. Five requests fired together all counted zero before any of them
- * had inserted, and all five were sent. Queuing them per account makes each
- * one count the ones before it.
- */
-const resetQueue = new Map<string, Promise<void>>();
-
-function oneAtATime(key: string, work: () => Promise<void>): Promise<void> {
-  const previous = resetQueue.get(key) ?? Promise.resolve();
-  const next = previous.then(work, work);
-  resetQueue.set(key, next);
-  void next.finally(() => {
-    if (resetQueue.get(key) === next) resetQueue.delete(key);
-  });
-  return next;
-}
-
-/**
  * Finds the administrator and emails them a temporary password.
  *
  * Run after the reply has gone, never before. Hashing a password and talking
@@ -107,7 +88,8 @@ async function sendTemporaryPassword(identifier: string, ip: string, log: Logger
       [identifier],
     );
     if (rows.length === 0) {
-      await auditAnonymous(ip, "Password reset requested", `${identifier}: no such administrator`);
+      // Not the text itself: people type passwords into the wrong box.
+      await auditAnonymous(ip, "Password reset requested", "unknown user: no such administrator");
       return;
     }
 
@@ -129,6 +111,8 @@ async function sendTemporaryPassword(identifier: string, ip: string, log: Logger
         await auditAnonymous(ip, "Password reset refused", `${row.username}: no email address`);
         continue;
       }
+      // One reset at a time per account: the hourly limit is a count followed
+      // by an insert, and requests fired together would all count zero.
       await oneAtATime(row.id, async () => {
         if ((await issuedInLastHour(row.id)) >= MAX_PER_HOUR) {
           await auditAnonymous(ip, "Password reset refused", `${row.username}: too many requests this hour`);
@@ -292,13 +276,18 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       await verifyPassword(await standInHash(), body.password);
       return reject("no such user");
     }
-    if (row.disabled) return reject("account disabled");
-    if (crowded) return reject("too many attempts at once");
+    // Each refusal pays for the same password check as a wrong guess, or the
+    // quick answer would say the account exists and is shut.
+    if (row.disabled || crowded) {
+      await verifyPassword(row.password_hash, body.password);
+      return reject(row.disabled ? "account disabled" : "too many attempts at once");
+    }
     const pairLocked = pairFailures(row.id, address) >= MAX_FAILED;
     const locked = pairLocked || Boolean(row.locked_until && row.locked_until > nowIso());
 
-    // The real password, unless the account is locked out.
-    let ok = !locked && (await verifyPassword(row.password_hash, body.password));
+    // Checked even when locked out, so that takes as long; the answer counts only when it is not.
+    const matches = await verifyPassword(row.password_hash, body.password);
+    let ok = !locked && matches;
 
     // Otherwise an administrator's temporary password, which works through a
     // lockout: being locked out is the usual reason for asking for one, and at

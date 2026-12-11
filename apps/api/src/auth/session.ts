@@ -1,4 +1,4 @@
-import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
+import { randomBytes, createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { query } from "../db/pool.js";
 import { config, isProd } from "../config.js";
@@ -38,6 +38,12 @@ function sign(value: string): string {
   return createHmac("sha256", config.SESSION_SECRET).update(value).digest("base64url");
 }
 
+/**
+ * What the database holds in place of the session id, so a copy of the
+ * database, or of a backup, is not a set of keys to live sessions.
+ */
+const fingerprint = (sid: string): string => createHash("sha256").update(sid).digest("base64url");
+
 /** `<sid>.<hmac>` — the hmac stops an attacker forging a session id. */
 function seal(sid: string): string {
   return `${sid}.${sign(sid)}`;
@@ -52,7 +58,7 @@ function unseal(sealed: string | undefined): string | null {
   const a = Buffer.from(mac);
   const b = Buffer.from(sign(sid));
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  return sid;
+  return fingerprint(sid);
 }
 
 export async function createSession(
@@ -66,7 +72,7 @@ export async function createSession(
   await query(
     `insert into sessions (sid, user_id, ip, user_agent, expires_at, must_change_password)
      values ($1, $2, $3, $4, $5, $6)`,
-    [sid, user.id, meta.ip ?? null, meta.userAgent ?? null, expiresAt, meta.mustChangePassword ? 1 : 0],
+    [fingerprint(sid), user.id, meta.ip ?? null, meta.userAgent ?? null, expiresAt, meta.mustChangePassword ? 1 : 0],
   );
 
   const common = {
@@ -110,8 +116,8 @@ export async function loadSession(request: FastifyRequest): Promise<void> {
     `select u.id, u.username, u.name, u.email, u.role, s.last_seen_at, s.must_change_password
        from sessions s
        join users u on u.id = s.user_id
-      where s.sid = $1 and s.expires_at > $2 and u.disabled = 0`,
-    [sid, nowIso()],
+      where s.sid = $1 and s.expires_at > $2 and s.created_at > $3 and u.disabled = 0`,
+    [sid, nowIso(), isoAgo(config.SESSION_MAX_HOURS * 3_600_000)],
   );
 
   const row = rows[0];

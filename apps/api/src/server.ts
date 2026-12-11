@@ -55,7 +55,11 @@ async function main(): Promise<void> {
 
   // Migrations run at boot inside BEGIN IMMEDIATE, so a second process
   // starting at the same moment waits rather than applying anything twice.
-  const { applied } = await migrate();
+  const { applied, copy } = await migrate();
+  if (copy) {
+    // eslint-disable-next-line no-console
+    console.log(`Copied the database to ${copy} in the backups folder before upgrading it.`);
+  }
   if (applied.length) {
     // eslint-disable-next-line no-console
     console.log(`Applied ${applied.length} migration(s) on startup.`);

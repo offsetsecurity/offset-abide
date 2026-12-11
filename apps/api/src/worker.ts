@@ -1,5 +1,6 @@
 import { config, product } from "./config.js";
 import { pool, query } from "./db/pool.js";
+import { refuseNewerDatabase, upgradePending } from "./db/migrate.js";
 import {
   buildLogger, captureCrashes, logStartupContext, recordCrash,
 } from "./lib/logging.js";
@@ -25,17 +26,23 @@ const log = (message: string, extra: Record<string, unknown> = {}): void => {
   logger.info(extra, message);
 };
 
-/** The API creates the schema. Wait rather than race it. */
+/**
+ * The API creates and upgrades the schema. Wait rather than race it.
+ *
+ * Until the upgrade has finished, too: while it is failing, nightly backups
+ * of a half-changed database would push out the copy from before it.
+ */
 async function waitForSchema(): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
       await query("select 1 from jobs limit 1");
-      return;
+      if (!(await upgradePending())) return;
     } catch {
-      if (attempt === 1) log("waiting for the database schema");
-      if (stopping) return;
-      await new Promise((r) => setTimeout(r, Math.min(attempt * 2000, 15_000)));
+      /* no database yet */
     }
+    if (attempt === 1) log("waiting for the database schema");
+    if (stopping) return;
+    await new Promise((r) => setTimeout(r, Math.min(attempt * 2000, 15_000)));
   }
 }
 
@@ -106,6 +113,8 @@ async function main(): Promise<void> {
   logStartupContext(logger, { product: product.name });
   await waitForSchema();
   if (stopping) return;
+  // An older worker must not run its jobs on a newer database either.
+  await refuseNewerDatabase();
 
   // A worker that died mid-job would otherwise leave it claimed for ever.
   const freed = await releaseStale();

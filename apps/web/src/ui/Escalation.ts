@@ -39,7 +39,7 @@ export function Escalation({ canEdit }: { canEdit: boolean }): VNode {
   const [note, setNote] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
   const load = async (): Promise<void> => {
-    const [s, l] = await Promise.all([escalationApi.get(), escalationApi.log(100)]);
+    const [s, l] = await Promise.all([escalationApi.get(), escalationApi.log(100).catch(() => [])]);
     setState(s);
     setEnabled(s.escalation.enabled);
     setChain(s.escalation.chain);
@@ -109,7 +109,7 @@ export function Escalation({ canEdit }: { canEdit: boolean }): VNode {
       </ul>
       ${state.emailReady
         ? null
-        : html`<div class="err">Email is not working yet, so nothing can be sent: ${state.emailProblem}${" "}Set it up in <a href="#/settings">Settings</a>.</div>`}
+        : html`<div class="err">Email is not working yet, so nothing can be sent: ${state.emailProblem ?? "an administrator can see why."}${" "}Set it up in <a href="#/settings">Settings</a>.</div>`}
       <label class="check-row" style="display:flex;align-items:center;gap:8px;margin:6px 0 14px">
         <input type="checkbox" disabled=${!canEdit} checked=${enabled}
           onChange=${(e: Event) => setEnabled((e.target as HTMLInputElement).checked)} />
