@@ -11,6 +11,7 @@ import { requireAuth, isAdmin, canRead } from "../auth/rbac.js";
 import { audit, auditAnonymous } from "../audit/audit.js";
 import { noteSignIn } from "../lib/signin-log.js";
 import { badRequest, HttpError } from "../lib/errors.js";
+import { oneAtATime } from "../lib/one-at-a-time.js";
 import { loadSmtp, verifySmtp, whyNotSendable } from "../mail/mailer.js";
 import {
   issuedInLastHour, issueTemporaryPassword, MAX_PER_HOUR, spendAll, TEMPORARY_MINUTES,
@@ -70,26 +71,6 @@ interface Logger {
 }
 
 /**
- * One reset at a time per account.
- *
- * The hourly limit is a count followed by an insert, with a password hash in
- * between. Five requests fired together all counted zero before any of them
- * had inserted, and all five were sent. Queuing them per account makes each
- * one count the ones before it.
- */
-const resetQueue = new Map<string, Promise<void>>();
-
-function oneAtATime(key: string, work: () => Promise<void>): Promise<void> {
-  const previous = resetQueue.get(key) ?? Promise.resolve();
-  const next = previous.then(work, work);
-  resetQueue.set(key, next);
-  void next.finally(() => {
-    if (resetQueue.get(key) === next) resetQueue.delete(key);
-  });
-  return next;
-}
-
-/**
  * Finds the administrator and emails them a temporary password.
  *
  * Run after the reply has gone, never before. Hashing a password and talking
@@ -129,6 +110,8 @@ async function sendTemporaryPassword(identifier: string, ip: string, log: Logger
         await auditAnonymous(ip, "Password reset refused", `${row.username}: no email address`);
         continue;
       }
+      // One reset at a time per account: the hourly limit is a count followed
+      // by an insert, and requests fired together would all count zero.
       await oneAtATime(row.id, async () => {
         if ((await issuedInLastHour(row.id)) >= MAX_PER_HOUR) {
           await auditAnonymous(ip, "Password reset refused", `${row.username}: too many requests this hour`);
