@@ -88,7 +88,8 @@ async function sendTemporaryPassword(identifier: string, ip: string, log: Logger
       [identifier],
     );
     if (rows.length === 0) {
-      await auditAnonymous(ip, "Password reset requested", `${identifier}: no such administrator`);
+      // Not the text itself: people type passwords into the wrong box.
+      await auditAnonymous(ip, "Password reset requested", "unknown user: no such administrator");
       return;
     }
 
