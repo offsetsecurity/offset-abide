@@ -89,7 +89,8 @@ jobs:
             ${{ env.REGISTRY }}/offset-${{ matrix.product }}:${{ needs.version.outputs.version }}
             ${{ env.REGISTRY }}/offset-${{ matrix.product }}:latest
           push: true
-          provenance: false
+          # A record, kept with the image, of which commit and workflow built it.
+          provenance: mode=min
 
       - name: Updater image
         id: updater
@@ -105,7 +106,8 @@ jobs:
             ${{ env.REGISTRY }}/offset-${{ matrix.product }}-updater:${{ needs.version.outputs.version }}
             ${{ env.REGISTRY }}/offset-${{ matrix.product }}-updater:latest
           push: true
-          provenance: false
+          # A record, kept with the image, of which commit and workflow built it.
+          provenance: mode=min
 
       # The manifest names images by the digest the registry returned, so
       # nothing pushed later under the same tag can be installed in their place.
