@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # One image per product. The framework pack is baked in at build time:
-#   docker build -f deploy/docker/Dockerfile --build-arg PRODUCT=align -t align-app .
+#   docker build -f deploy/docker/Dockerfile --build-arg PRODUCT=abide -t offset-abide .
 #
 # The image runs either half of the product. The API is the default; the
 # background worker is the same image with a different command, which is what
@@ -10,7 +10,7 @@
 
 # ── build ───────────────────────────────────────────────────────────────────
 FROM node:24-alpine AS build
-ARG PRODUCT=align
+ARG PRODUCT=abide
 ENV PRODUCT=${PRODUCT}
 
 # better-sqlite3 13 carries a ready-made driver for Alpine (musl) in its
@@ -42,7 +42,7 @@ RUN pnpm --filter @offset/api build \
 
 # ── runtime ─────────────────────────────────────────────────────────────────
 FROM node:24-alpine AS runtime
-ARG PRODUCT=align
+ARG PRODUCT=abide
 ARG APP_VERSION=0.1.0
 # HOST=0.0.0.0 here is not the same decision as exposing a machine. A container
 # has its own network, and binding to loopback inside it would mean the
