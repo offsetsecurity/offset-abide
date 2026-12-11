@@ -79,6 +79,8 @@ const schema = z.object({
   SESSION_SECRET: z.string().min(16),
   FIELD_ENC_KEY: z.string().min(16),
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(12),
+  /** The longest a session lasts from signing in, used or not. */
+  SESSION_MAX_HOURS: z.coerce.number().int().min(1).max(2160).default(168),
 
   // Slow and stalled requests. A connection that says nothing is closed after
   // the idle time; a request body has the body time to arrive in full; a whole
