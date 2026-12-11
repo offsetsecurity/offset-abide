@@ -19,13 +19,20 @@ const BREAKS = /\s*[\r\n\u2028\u2029]+\s*/g;
 /** Joins the lines of every one-line field, in place. */
 export function oneLine(value: unknown, key = "", depth = 0): void {
   if (!value || typeof value !== "object" || depth > 8) return;
-  const holder = value as Record<string, unknown>;
-  for (const [k, v] of Object.entries(holder)) {
-    const name = Array.isArray(value) ? key : k;
-    if (typeof v === "string") {
-      if (ONE_LINE.has(name)) holder[k] = v.replace(BREAKS, " ");
-    } else oneLine(v, name, depth + 1);
+  if (Array.isArray(value)) {
+    value.forEach((v, i) => {
+      if (typeof v !== "string") oneLine(v, key, depth + 1);
+      else if (ONE_LINE.has(key)) value[i] = v.replace(BREAKS, " ");
+    });
+    return;
   }
+  const holder = value as Record<string, unknown>;
+  // Only names from our own list are written to, never a name the sender chose.
+  for (const field of ONE_LINE) {
+    const v = Object.hasOwn(holder, field) ? holder[field] : undefined;
+    if (typeof v === "string") holder[field] = v.replace(BREAKS, " ");
+  }
+  for (const [k, v] of Object.entries(holder)) oneLine(v, k, depth + 1);
 }
 
 /** A message naming the first field that breaks the rule, or null. */
