@@ -161,6 +161,15 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     reply.header("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
   });
 
+  // What the API answers is somebody's data: nothing on the way, the browser
+  // included, should keep a copy.
+  app.addHook("onSend", async (request, reply, payload) => {
+    if (request.routeOptions.url?.startsWith("/api/") && !reply.hasHeader("cache-control")) {
+      reply.header("cache-control", "no-store");
+    }
+    return payload;
+  });
+
   await app.register(cookie, { secret: config.SESSION_SECRET });
 
   // Uploaded evidence. The limit is declared here so the connection is cut
