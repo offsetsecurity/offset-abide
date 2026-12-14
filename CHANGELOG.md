@@ -17,6 +17,11 @@ Every release is numbered x.y.z, for example 1.4.2:
 
 ## [Unreleased]
 
+### Added
+
+- Each release now carries a list of everything inside the Docker image (SBOM,
+  CycloneDX), as a file on the release page.
+
 ## [0.3.3] - 2026-12-12
 
 Fixes only. Please update.

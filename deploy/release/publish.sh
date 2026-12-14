@@ -31,6 +31,10 @@ cp "$files/offset-$id-$version-linux-x64.tar.gz" "$out/" 2>/dev/null || true
 cp "$files/offset-$id-$version-linux-x64.tar.gz.sha256" "$out/" 2>/dev/null || true
 cp "$files/$winname-$version-setup.exe" "$out/" 2>/dev/null || true
 
+# The list of everything inside the image. No "|| true": a release without it
+# stops here.
+cp "$files/offset-$id-$version-sbom.cdx.json" "$out/"
+
 # What a Docker customer needs and cannot get anywhere else. These files were
 # only inside the Linux tarball and this repository, so somebody on Windows
 # running Docker had the image and nothing to start it with: the product needs
