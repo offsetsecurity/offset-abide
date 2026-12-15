@@ -25,7 +25,7 @@ async function start(): Promise<void> {
 }
 const send = (method: "GET" | "POST" | "PATCH" | "PUT", url: string, payload?: object, who: Who = admin) =>
   app.inject({ method, url, headers: who, ...(payload ? { payload } : {}) });
-async function person(username: string, role: string): Promise<Who> {
+async function _person(username: string, role: string): Promise<Who> {
   await send("POST", "/api/v1/users", { username, name: username, email: `${username}@example.test`, role, password: PASSWORD });
   return jarOf(await app.inject({ method: "POST", url: "/api/v1/auth/login", payload: { username, password: PASSWORD } }));
 }
