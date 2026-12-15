@@ -231,16 +231,17 @@ export function Controls({ themes, themeLabel, itemLabel, canEdit, pack }: {
       <div class="toolbar">
         <input
           type="search"
+          aria-label=${`Search ${plural(itemLabel).toLowerCase()}`}
           placeholder=${`Search ${plural(itemLabel).toLowerCase()}…`}
           value=${q}
           onInput=${(e: Event) => setQ((e.target as HTMLInputElement).value)}
         />
-        <select value=${theme} onChange=${(e: Event) => setTheme((e.target as HTMLSelectElement).value)}>
+        <select aria-label=${plural(themeLabel)} value=${theme} onChange=${(e: Event) => setTheme((e.target as HTMLSelectElement).value)}>
           <option value="">All ${plural(themeLabel).toLowerCase()}</option>
           ${Object.entries(themes).map(([k, label]) => html`<option value=${k}>${label}</option>`)}
         </select>
         ${scoresMaturity
-          ? html`<select value=${status}
+          ? html`<select aria-label="Level" value=${status}
                          onChange=${(e: Event) => setStatus((e.target as HTMLSelectElement).value)}>
               <option value="">All levels</option>
               <option value="unscored">Not scored</option>
@@ -250,7 +251,7 @@ export function Controls({ themes, themeLabel, itemLabel, canEdit, pack }: {
                 (l) => html`<option value=${`level:${l.level}`}>Level ${l.level} · ${l.name}</option>`,
               )}
             </select>`
-          : html`<select value=${status}
+          : html`<select aria-label="Status" value=${status}
                          onChange=${(e: Event) => setStatus((e.target as HTMLSelectElement).value)}>
               <option value="">All statuses</option>
               <option value="todo">Still to finish</option>
@@ -299,6 +300,7 @@ export function Controls({ themes, themeLabel, itemLabel, canEdit, pack }: {
                   ? html`<${MaturityCell} control=${c} canEdit=${canEdit} save=${save} />`
                   : canEdit
                     ? html`<select
+                        aria-label=${`Status of ${c.ref}`}
                         class=${`status-select ${STATUS_PILL[c.status]}`}
                         value=${c.status}
                         onChange=${(e: Event) =>
@@ -312,6 +314,7 @@ export function Controls({ themes, themeLabel, itemLabel, canEdit, pack }: {
                 ${canEdit
                   ? html`<input
                       class="owner-input"
+                      aria-label=${`Owner of ${c.ref}`}
                       placeholder="Unassigned"
                       value=${c.owner}
                       onBlur=${(e: Event) => {
