@@ -255,6 +255,13 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
         error: "Something this links to no longer exists. Refresh the page and try again.",
       });
     }
+    // The disk the data lives on has no room left. Nothing was saved; the person
+    // who can fix it is whoever looks after the server, and needs to be told.
+    const code = (err as { code?: unknown }).code;
+    if (code === "SQLITE_FULL" || code === "ENOSPC") {
+      request.log.error({ err }, "the disk is full");
+      return reply.code(507).send({ error: "The disk on the server is full, so this was not saved. Free some space on the server and try again." });
+    }
     request.log.error({ err }, "unhandled error");
     // Never leak internals to the client.
     return reply.code(500).send({ error: "Something went wrong." });
