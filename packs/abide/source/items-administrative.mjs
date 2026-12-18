@@ -21,7 +21,7 @@ export const administrative = [
     kind: "standard",
     o: "The duty to find the risks to patient data you hold, and to do something about them. Everything else in the Security Rule hangs off this one.",
     a: "Run a risk analysis, act on what it finds, discipline staff who break the rules, and review your system activity. The four specifications under this standard are all required.",
-    e: "OCR asks for this first in almost every investigation. They look for a current risk analysis and evidence that findings were actually addressed, not filed.",
+    e: "OCR routinely asks for this early in an investigation. They look for a current risk analysis and evidence that findings were actually addressed, not filed.",
     r: "Risk analysis report; risk treatment plan with owners and dates; sanction policy; activity review records.",
   },
   {
@@ -32,7 +32,7 @@ export const administrative = [
     kind: "required",
     o: "A written assessment of where electronic patient data lives, what could go wrong with it, and how likely and how bad that would be.",
     a: "List every system, device and service that creates, receives, stores or transmits ePHI - including laptops, phones, backups and anything a vendor hosts. Work through the threats to each, record likelihood and impact, and keep it current as things change.",
-    e: "The single most cited failure in OCR settlements. They check it covers the whole environment, not just the EHR, and that it has been revisited since it was first written.",
+    e: "One of the failures OCR cites most often in its settlements. They check it covers the whole environment, not just the EHR, and that it has been revisited since it was first written.",
     r: "Current risk analysis covering every system in the asset register; the date it was last reviewed; the previous version, to show it is maintained.",
   },
   {
@@ -76,7 +76,7 @@ export const administrative = [
     kind: "standard",
     o: "One named person accountable for security. Not a committee, not a job title nobody holds.",
     a: "Name your Security Official in writing, make sure they know it, and say so where staff can see it. A small practice can name the office manager; the point is that someone owns it.",
-    e: "A name and a date. OCR has cited organisations whose security officer had left months earlier.",
+    e: "A name, a date, and a person who still works here and knows they hold the role. An appointment that outlived the person's employment is an easy finding.",
     r: "Written appointment; the name in your policies; the person's job description.",
   },
   {
@@ -87,7 +87,7 @@ export const administrative = [
     kind: "standard",
     o: "Making sure the right staff have access to patient data, and that everybody else does not.",
     a: "Decide who needs access to what before you grant it, check people before you give it, and remove it the day they leave.",
-    e: "Leavers who still have accounts. It is quick to test and almost always finds something.",
+    e: "Leavers who still have accounts. It is quick to test and often finds something.",
     r: "Access approval records; screening records; a leavers list matched against account removals.",
   },
   {
@@ -339,7 +339,7 @@ export const administrative = [
     parent: "164.308(b)(1)",
     kind: "required",
     o: "The agreement itself, meeting what 164.314(a) requires it to say.",
-    a: "Use an agreement that covers safeguards, subcontractors, incident reporting to you, and what happens to the data when the contract ends. Do not accept a vendor's silence on any of them.",
+    a: "Use an agreement that covers what 164.314(a) requires - safeguards, subcontractors, and incident reporting to you - plus the terms the Privacy Rule requires in 164.504(e), such as what happens to the data when the contract ends. Do not accept a vendor's silence on any of them.",
     e: "Agreements that are only a confidentiality clause, with no security obligations and no breach reporting timescale.",
     r: "Executed BAAs containing the required terms; a register of when each was last reviewed.",
   },

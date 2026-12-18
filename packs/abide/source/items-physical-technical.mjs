@@ -77,7 +77,7 @@ export const physical = [
     kind: "standard",
     o: "Physically protecting the workstations themselves from people who should not use them.",
     a: "Angle screens away from waiting areas, use privacy filters at reception, lock laptops to desks or lock them away, and set screens to lock quickly when idle.",
-    e: "Reception and nursing-station screens visible to patients. Assessors look at this within the first ten minutes.",
+    e: "Reception and nursing-station screens visible to patients. It is one of the first things anyone walking through will notice.",
     r: "Screen positions and privacy filters; automatic lock settings; laptop security arrangements.",
   },
   {
@@ -190,7 +190,7 @@ export const technical = [
     kind: "addressable",
     o: "Encrypting patient data where it is stored.",
     a: "Turn on full-disk encryption on every laptop, desktop and server, and on phones and tablets that hold data. Record where it is on and where it is not.",
-    e: "A lost laptop with no encryption is a reportable breach; an encrypted one usually is not. This one control decides whether an incident becomes a public notification.",
+    e: "A lost laptop with no encryption is presumed to be a reportable breach unless a written assessment shows a low probability that the data was compromised. One encrypted to HHS's guidance is not a breach at all, because the data counts as secured. This one control often decides whether an incident becomes a notification.",
     r: "Encryption status report per device; the decision and reasoning anywhere it is not used.",
   },
   {
@@ -234,7 +234,7 @@ export const technical = [
     kind: "standard",
     o: "Proving that someone is who they claim before letting them at patient data.",
     a: "Passwords to a written standard, plus multi-factor authentication for remote access, email and administrator accounts. Extend it further as systems allow.",
-    e: "Remote access with a password alone. This is how most healthcare ransomware starts.",
+    e: "Remote access with a password alone. Stolen or guessed passwords are a common way into healthcare networks.",
     r: "Authentication settings; MFA coverage list; the plan for anything not yet covered.",
   },
   {
