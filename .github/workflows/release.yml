@@ -109,6 +109,30 @@ jobs:
           # A record, kept with the image, of which commit and workflow built it.
           provenance: mode=min
 
+      # The list of everything inside the image just pushed (SBOM), read from
+      # that exact image. If it cannot be made, nothing is published.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: SBOM
+        env:
+          IMAGE: ${{ env.REGISTRY }}/offset-${{ matrix.product }}
+          DIGEST: ${{ steps.app.outputs.digest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          docker run --rm -i --network none --entrypoint node "$IMAGE@$DIGEST" - \
+            < deploy/release/sbom-collect.cjs > collected.json
+          mkdir -p out
+          node deploy/release/make-sbom.mjs \
+            --collected collected.json --lockfile pnpm-lock.yaml \
+            --version "$VERSION" --commit "$GITHUB_SHA" \
+            --image "$IMAGE" --digest "$DIGEST" \
+            --out "out/offset-${{ matrix.product }}-$VERSION-sbom.cdx.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom-${{ matrix.product }}
+          path: out/offset-${{ matrix.product }}-${{ needs.version.outputs.version }}-sbom.cdx.json
+
       # The manifest names images by the digest the registry returned, so
       # nothing pushed later under the same tag can be installed in their place.
       - name: Record digests
@@ -207,13 +231,13 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          # Only the three kinds of file a release is made of. The Docker build
+          # Only the four kinds of file a release is made of. The Docker build
           # action also uploads a build record per image, named
           # "<owner>~<repo>~XXXXXX.dockerbuild", and fetching those failed the
           # whole job on the first release and again on the second: the twelve
           # real files came down, then a build record gave up after five
           # retries and took the job with it. Nothing here reads them.
-          pattern: "{windows,linux,images}-*"
+          pattern: "{windows,linux,images,sbom}-*"
           path: dist/release
           merge-multiple: true
 

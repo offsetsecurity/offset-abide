@@ -23,6 +23,10 @@ The **Release** workflow (`.github/workflows/release.yml`):
 2. Builds and pushes the Docker images for all four products to
    `ghcr.io/offsetsecurity`: the application and its updater.
 3. Builds the Linux tarballs, and the Windows installers.
+   It also lists everything inside the application image (the SBOM,
+   `offset-abide-<version>-sbom.cdx.json`) and attaches it to the release. A
+   release without it is not published. The list of cryptography (CBOM) is not
+   made here: it is checked by hand in the release security check.
 4. Writes `release.json`, naming every file by its SHA-256 and every image by
    its digest.
 5. Signs it with `RELEASE_SIGNING_KEY`.
