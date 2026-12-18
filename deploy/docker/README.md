@@ -99,31 +99,20 @@ before anything is written, so a log is safe to send to somebody.
 See [logs and troubleshooting](../../docs/ops/logs-and-troubleshooting.md) for
 what each file means and a symptom-to-cause table.
 
-## A different product
-
-One image per framework. `PRODUCT` in `.env` selects it and is baked in at
-build time:
-
-```ini
-PRODUCT=assure   # ISO/IEC 27001:2022
-PRODUCT=align    # NIST Cybersecurity Framework 2.0
-PRODUCT=anchor   # NIST SP 800-53 Rev. 5
-PRODUCT=ascend   # SAMA Cyber Security Framework (Offset Irtiqa)
-```
-
-The project, and so every volume, is named after the product: `offset-align`,
-with `offset-align_data`, `offset-align_backups` and so on. Two products on one
-machine therefore get two databases without anyone having to remember to ask
-for them. The volume names in the commands above change with it.
-
 ## Before you expose it
 
-The port is bound to `127.0.0.1` on purpose. **This product terminates no TLS
-of its own**, so publishing it directly would put session cookies and
+The port is bound to `127.0.0.1` on purpose. **Until it has a certificate it
+serves plain HTTP**, so publishing it directly would put session cookies and
 passwords on the wire in clear.
 
-Put a reverse proxy in front, give it a certificate, and only then change the
-port mapping in `compose.yaml` from `127.0.0.1:8080:8080` to `8080:8080`.
+Give it a certificate first, either way:
+
+- **In the product:** sign in on this machine, open **Settings → HTTPS** and
+  upload the certificate. It then serves HTTPS itself.
+- **A reverse proxy** in front, with its own certificate.
+
+Only then change the port mapping in `compose.yaml` from `127.0.0.1:8080:8080`
+to `8080:8080`.
 
 ## Updating
 
