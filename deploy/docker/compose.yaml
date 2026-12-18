@@ -16,6 +16,12 @@
 # under its own name.
 name: offset-${PRODUCT:-abide}
 
+# Every line the product logs also goes to the container's output. Docker keeps
+# that without limit unless told to, so it would grow until the disk is full.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
 services:
   # ── the application ────────────────────────────────────────────────────────
   app:
@@ -35,6 +41,7 @@ services:
     # Until the first update it is unset and the locally built image is used.
     image: ${OFFSET_IMAGE:-offset-${PRODUCT:-abide}:${APP_VERSION:-0.1.0}}
     restart: unless-stopped
+    logging: *logging
     env_file: [.env]
     environment:
       INSTALL_KIND: docker
@@ -95,6 +102,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    logging: *logging
     env_file: [.env]
     # It listens on nothing, so the image's HTTP health check would mark it
     # permanently unhealthy.
@@ -136,6 +144,7 @@ services:
         PRODUCT: ${PRODUCT:-abide}
     image: ${OFFSET_UPDATER_IMAGE:-offset-${PRODUCT:-abide}-updater:${APP_VERSION:-0.1.0}}
     restart: unless-stopped
+    logging: *logging
     environment:
       PRODUCT: ${PRODUCT:-abide}
       UPDATE_URL: ${UPDATE_URL:-}
