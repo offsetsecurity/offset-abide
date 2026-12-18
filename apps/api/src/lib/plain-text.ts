@@ -7,6 +7,7 @@
  * turned into a space; refusing it would stop old records being saved.
  * Ordinary right-to-left text is not affected.
  */
+// eslint-disable-next-line no-control-regex -- control characters are what this is looking for
 const HIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/;
 
 /** Fields that are one line by nature. */
