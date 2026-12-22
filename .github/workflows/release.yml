@@ -92,23 +92,6 @@ jobs:
           # A record, kept with the image, of which commit and workflow built it.
           provenance: mode=min
 
-      - name: Updater image
-        id: updater
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
-        with:
-          context: .
-          file: deploy/docker/Dockerfile
-          target: updater
-          build-args: |
-            PRODUCT=${{ matrix.product }}
-            APP_VERSION=${{ needs.version.outputs.version }}
-          tags: |
-            ${{ env.REGISTRY }}/offset-${{ matrix.product }}-updater:${{ needs.version.outputs.version }}
-            ${{ env.REGISTRY }}/offset-${{ matrix.product }}-updater:latest
-          push: true
-          # A record, kept with the image, of which commit and workflow built it.
-          provenance: mode=min
-
       # The list of everything inside the image just pushed (SBOM), read from
       # that exact image. If it cannot be made, nothing is published.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -141,9 +124,7 @@ jobs:
           cat > "out/images-${{ matrix.product }}.json" <<JSON
           {"${{ matrix.product }}": {
             "image": "${{ env.REGISTRY }}/offset-${{ matrix.product }}",
-            "digest": "${{ steps.app.outputs.digest }}",
-            "updaterImage": "${{ env.REGISTRY }}/offset-${{ matrix.product }}-updater",
-            "updaterDigest": "${{ steps.updater.outputs.digest }}"
+            "digest": "${{ steps.app.outputs.digest }}"
           }}
           JSON
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

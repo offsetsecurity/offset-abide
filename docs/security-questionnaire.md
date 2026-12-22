@@ -90,7 +90,7 @@ Applies to Offset Abide.
 | How are updates delivered? | An administrator presses a button, or installs the newer package by hand. Nothing updates on its own |
 | How are updates verified? | Every release is signed with Ed25519, and every file is checked by SHA-256 (container images by digest) before anything is installed |
 | What happens if an update fails? | A backup is taken first, and the previous version and data are restored automatically |
-| Does the updater need elevated rights? | Yes: root on Linux, SYSTEM on Windows, the Docker socket on Docker. It is optional; leave it out to update by hand |
+| Does the updater need elevated rights? | Yes: root on Linux, SYSTEM on Windows. It is optional; leave it out to update by hand. On Docker there is no updater and nothing is given the Docker socket |
 | How are vulnerabilities reported? | By email to security@offsetsecurity.net |
 | Has the product been penetration tested? | Not yet by an independent party |
 

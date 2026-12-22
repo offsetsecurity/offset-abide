@@ -13,10 +13,9 @@ import {
 } from "../update/files.js";
 
 /**
- * What the three updaters have in common.
+ * What the two updaters have in common.
  *
- * An updater is the privileged half of an update: it runs as root, as SYSTEM,
- * or with the Docker socket, and it is the only thing that replaces the
+ * An updater is the privileged half of an update: it runs as root or as SYSTEM, and it is the only thing that replaces the
  * application. It takes nothing on trust from the application. The request
  * says which version somebody wants; everything else - whether that version is
  * real, signed, newer, and has a package for this install - is decided here,
@@ -52,16 +51,6 @@ export async function loadSettings(file: string | null, product: string): Promis
     url: typeof raw?.url === "string" ? raw.url : releaseUrlFor(product),
     keys: keys.length ? keys : [...TRUSTED_KEYS],
     allowHttp: raw?.allowHttp === true,
-  };
-}
-
-/** Settings for the Docker updater, which takes them from its own environment. */
-export function settingsFromEnv(env: NodeJS.ProcessEnv, product: string): UpdaterSettings {
-  const keys = (env["UPDATE_TRUSTED_KEYS"] ?? "").split(",").map((k) => k.trim()).filter(Boolean);
-  return {
-    url: env["UPDATE_URL"] || releaseUrlFor(product),
-    keys: keys.length ? keys : [...TRUSTED_KEYS],
-    allowHttp: env["UPDATE_ALLOW_HTTP"] === "true",
   };
 }
 

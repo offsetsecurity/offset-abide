@@ -22,6 +22,15 @@ Every release is numbered x.y.z, for example 1.4.2:
 - Each release now carries a list of everything inside the Docker image (SBOM,
   CycloneDX), as a file on the release page.
 
+### Removed
+
+- **The Docker update button and the updater container.** Nothing on Docker
+  is given access to the Docker socket any more. To update, run
+  `docker compose pull` and `docker compose up -d`. Settings, Updates still
+  tells you when a newer version exists. Windows and Linux installs keep their
+  one-click update. You can delete `OFFSET_UPDATER_IMAGE` and
+  `COMPOSE_PROFILES=updates` from an old `.env`; they do nothing now.
+
 ## [0.3.3] - 2026-12-12
 
 Fixes only. Please update.

@@ -12,7 +12,7 @@ anywhere else.
 Every requirement marked required or addressable, the addressable decisions recorded with their reasons, and a Get ready plan that starts with the risk analysis because that is what OCR asks for first. Eleven help pages, including what to do on the first day of a suspected breach.
 
 Every Offset product has HTTPS, backups and restore from the screen, an audit
-trail, reminder emails, signed one-click updates, and a Forgot password flow
+trail, reminder emails, signed one-click updates (Windows and Linux), and a Forgot password flow
 for administrators.
 
 > Offset Abide is not affiliated with, endorsed by, or certified by
@@ -46,15 +46,9 @@ Railway charges for hosting after its free credit runs out; Offset Abide itself 
 | Linux | `offset-abide-<version>-linux-x64.tar.gz`, then `sudo ./install.sh abide` |
 | Docker | `docker pull ghcr.io/offsetsecurity/offset-abide` |
 
-On Docker, pull the updater beside it so an administrator can install updates
-from Settings:
+On Docker, update with `docker compose pull` and `docker compose up -d`.
 
-```bash
-docker pull ghcr.io/offsetsecurity/offset-abide
-docker pull ghcr.io/offsetsecurity/offset-abide-updater
-```
-
-Then copy `deploy/docker/env.example` to `.env`, fill in the two secrets it
+Copy `deploy/docker/env.example` to `.env`, fill in the two secrets it
 asks for, and run `docker compose up -d`.
 
 [INSTALL.md](INSTALL.md) covers installing properly: HTTPS, backups, ports and
@@ -88,7 +82,7 @@ No database to install. `pnpm test` runs the suite; the end-to-end half needs
 ### Layout
 
 ```
-apps/api/       the API, worker and updater
+apps/api/       the API, worker and updaters
 apps/web/       the screens
 packs/abide/    the framework: 72 requirements, their explanations,
                 Get ready, the sample library and the help pages
