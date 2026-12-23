@@ -82,7 +82,7 @@ const sbom = {
       properties: [
         { name: "offset:source-commit", value: args.commit },
         { name: "offset:image", value: `${args.image}@${args.digest}` },
-        { name: "offset:scope", value: "Everything in the Docker application image. Not the Windows or Linux installers, the updater image, or development tools" },
+        { name: "offset:scope", value: "Everything in the Docker application image. Not the Windows or Linux installers or development tools" },
       ],
     },
   },

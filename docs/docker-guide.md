@@ -248,18 +248,16 @@ at the left should end with `Abide>`. If not:
 give it a few minutes on a normal connection. You will see lines of progress
 bars scrolling past.
 
-**6.5** When it finishes you see three lines ending in **Started**, something
+**6.5** When it finishes you see two lines ending in **Started**, something
 like:
 
     Container offset-abide-app-1      Started
     Container offset-abide-worker-1   Started
-    Container offset-abide-updater-1  Started
 
 That is it. The product is running.
 
-**What those three are:** the first is the product itself. The second does
-the quiet jobs - reminder emails, nightly backups. The third installs
-updates later, when you ask it to.
+**What those two are:** the first is the product itself. The second does
+the quiet jobs - reminder emails, nightly backups.
 
 ---
 
@@ -283,7 +281,7 @@ create it instead of you.
 
 ---
 
-# Part 8. The five commands you will use
+# Part 8. The commands you will use
 
 All of these must be typed in your folder - `cd C:\Offset\Abide` first.
 
@@ -302,6 +300,14 @@ All of these must be typed in your folder - `cd C:\Offset\Abide` first.
 **See what it is doing** (press Ctrl+C to stop watching):
 
     docker compose logs -f app
+
+**Update to a newer version** (Settings, Updates tells you when there is
+one). Take a backup first, then:
+
+    docker compose pull
+    docker compose up -d
+
+Your data is kept.
 
 **Danger.** This one deletes everything - your accounts, your evidence, all
 of it, with no undo:
@@ -353,14 +359,13 @@ remembering to change both lines.
 **"pull access denied" or "repository does not exist"**
 
 Your `.env` is naming an image that cannot be reached. Open it and check
-these two lines are exactly as shipped:
+this line is exactly as shipped:
 
     OFFSET_IMAGE=ghcr.io/offsetsecurity/offset-abide:latest
-    OFFSET_UPDATER_IMAGE=ghcr.io/offsetsecurity/offset-abide-updater:latest
 
 **The page will not load in the browser**
 
-Check it is running with `docker compose ps`. All three should say **Up**.
+Check it is running with `docker compose ps`. Both should say **Up**.
 If one says **Exited**, look at why:
 
     docker compose logs app

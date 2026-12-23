@@ -19,8 +19,8 @@ reporters who wish to be named.
 ## Supported versions
 
 Security fixes go into the next release of each product, and only the latest
-release is supported. Updating from the Settings screen, or with the updater,
-is how a fix reaches an installation. Older releases stay available on GitHub
+release is supported. Updating from the Settings screen (Windows and Linux), or pulling the new
+Docker image, is how a fix reaches an installation. Older releases stay available on GitHub
 so an installation can be rolled back, but they are not patched.
 
 ## Product security posture

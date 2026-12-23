@@ -54,7 +54,7 @@ ARG APP_VERSION=0.1.0
 # OFFSET_VERSION is the version the application reports. Not APP_VERSION: .env
 # uses that name to choose the image tag, compose passes .env into the
 # container, and it overrode this - so an updated container still reported its
-# old version and the updater rolled every update back.
+# old version and the Windows and Linux updaters rolled every update back.
 ENV NODE_ENV=production \
     PRODUCT=${PRODUCT} \
     APP_VERSION=${APP_VERSION} \
@@ -77,8 +77,7 @@ ENV NODE_ENV=production \
 # links go after apk: removing apk runs busybox's trigger, which would put
 # them back. Removing apk also drops the libraries only it used (OpenSSL's,
 # zlib) and busybox's ssl_client; node carries its own. The root certificate
-# bundle is named so it stays: the docker tools in the updater image may need
-# it. The commands still live inside busybox itself (`busybox wget`, plain
+# bundle is named so it stays. The commands still live inside busybox itself (`busybox wget`, plain
 # HTTP only once ssl_client is gone); only a different busybox would drop them.
 RUN apk upgrade --no-cache \
  && apk add --no-cache dumb-init tzdata ca-certificates-bundle \
@@ -122,10 +121,8 @@ ENV DATABASE_URL=file:/app/data/offset.db \
     BACKUP_DIR=/app/backups \
     LOG_DIR=/app/logs \
     LOG_TO_FILE=true
-# /app/updates holds the handoff to the updater container. Created here so a
-# fresh named volume mounted over it starts owned by the application user.
-RUN mkdir -p /app/data /app/evidence /app/backups /app/logs /app/updates/request /app/updates/status \
- && chown -R offset:offset /app/data /app/evidence /app/backups /app/logs /app/updates
+RUN mkdir -p /app/data /app/evidence /app/backups /app/logs \
+ && chown -R offset:offset /app/data /app/evidence /app/backups /app/logs
 
 # The licence has to travel with the product, not just with the installer.
 COPY --chmod=644 LICENSE /app/LICENSE.txt
@@ -155,36 +152,3 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 
 ENTRYPOINT ["dumb-init", "--"]
 CMD ["node", "dist/server.js"]
-
-# ── updater ─────────────────────────────────────────────────────────────────
-# The container that installs updates. Built with --target updater.
-#
-# The same image as the application plus the Docker CLI and compose, so the
-# signature checking it runs is byte-for-byte the code the application ships.
-# It runs as root because it needs the Docker socket, and it is the only
-# container given it. It has no web page and listens on nothing.
-#
-# The Docker CLI is pinned by digest, so a build takes exactly the copy that
-# was checked. Move it forward when Docker publishes a new one: their Go
-# toolchain fixes reach this container only that way, and it is the one that
-# holds the Docker socket.
-FROM docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05d0f3d4e57cbdb14809346814bbfdb AS docker-cli
-
-FROM runtime AS updater
-USER root
-COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
-COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose \
-     /usr/local/libexec/docker/cli-plugins/docker-compose
-HEALTHCHECK NONE
-CMD ["node", "dist/updater/docker.js"]
-
-# ── default ─────────────────────────────────────────────────────────────────
-# The last stage is what a plain `docker build` produces, so it is the
-# application again. Without this, adding the updater above would silently have
-# turned every untargeted build into an updater image.
-FROM runtime
-# Inherited from runtime already. Said again because a scanner reads the file,
-# not the graph: the last USER in the file was the updater's root, and Trivy
-# failed every build on it (DS-0002). The updater still runs as root, which it
-# must, being the only container given the Docker socket.
-USER offset

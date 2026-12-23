@@ -21,7 +21,7 @@ The **Release** workflow (`.github/workflows/release.yml`):
 
 1. Runs the full test suite. A failing test stops the release.
 2. Builds and pushes the Docker images for all four products to
-   `ghcr.io/offsetsecurity`: the application and its updater.
+   `ghcr.io/offsetsecurity`.
 3. Builds the Linux tarballs, and the Windows installers.
    It also lists everything inside the application image (the SBOM,
    `offset-abide-<version>-sbom.cdx.json`) and attaches it to the release. A
@@ -123,8 +123,8 @@ GitHub creates the container images as private. Customers' servers pull them
 without logging in, so each one has to be made public, once:
 
 GitHub → `offsetsecurity` profile → **Packages** → for each of
-`offset-abide`, `offset-abide-updater`, `offset-align`, `offset-align-updater`,
-`offset-assure`, `offset-assure-updater`, `offset-anchor`, `offset-anchor-updater`
+`offset-abide`, `offset-align`, `offset-assure`, `offset-anchor`
+(older releases also have `-updater` packages; they can stay as they are)
 → **Package settings → Change visibility → Public**.
 
 ## How installs trust a release
@@ -164,9 +164,7 @@ nothing to customers.
 2. Pick a version such as `0.1.0`.
    Press **Run workflow**. It takes a few minutes.
 3. The images are stored, private, as
-   `ghcr.io/offsetsecurity/offset-abide:<version>` and
-   `ghcr.io/offsetsecurity/offset-abide-updater:<version>`, each also
-   tagged `latest`.
+   `ghcr.io/offsetsecurity/offset-abide:<version>`, also tagged `latest`.
 
 To download them, the machine needs a GitHub token that can read packages:
 GitHub → **Settings → Developer settings → Personal access tokens → Tokens
@@ -175,15 +173,13 @@ GitHub → **Settings → Developer settings → Personal access tokens → Toke
 ```bash
 docker login ghcr.io -u <your GitHub username>
 docker pull ghcr.io/offsetsecurity/offset-abide:<version>
-docker pull ghcr.io/offsetsecurity/offset-abide-updater:<version>
 ```
 
 Paste the token when it asks for a password. Nothing appears as you paste;
-press Enter. Then, in the install folder's `.env`, point the stack at them:
+press Enter. Then, in the install folder's `.env`, point the stack at it:
 
 ```
 OFFSET_IMAGE=ghcr.io/offsetsecurity/offset-abide:<version>
-OFFSET_UPDATER_IMAGE=ghcr.io/offsetsecurity/offset-abide-updater:<version>
 ```
 
 and run `docker compose up -d`. Customers do not install this way: they get

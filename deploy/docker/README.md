@@ -121,11 +121,14 @@ git pull
 docker compose up -d --build
 ```
 
-That is for a copy built from source. With the published images, use
-**Settings, Updates**. To do it by hand, put the new version number on the
-`OFFSET_IMAGE` and `OFFSET_UPDATER_IMAGE` lines in `.env` (an earlier update
-pins them to one version), then run `docker compose pull` and
-`docker compose up -d`.
+That is for a copy built from source. With the published image, run
+`docker compose pull` and `docker compose up -d`. If you named a version on
+the `OFFSET_IMAGE` line in `.env`, put the new version number there first.
+Settings, Updates tells you when a newer version exists, but it has no Update
+button on Docker.
+
+An older `.env` may still have `OFFSET_UPDATER_IMAGE` and `COMPOSE_PROFILES=updates`
+lines. They do nothing now and can be deleted.
 
 Take a backup from the **Backups** screen first. It holds the evidence documents
 too. The volumes are untouched by an update.
@@ -164,11 +167,10 @@ They start anyway and can damage it, so follow every step.
    file belongs to an earlier update and would lose everything entered since.
 
 2. Stop it: `docker compose down`
-3. In `.env`, name the old version on both lines, for example:
+3. In `.env`, name the old version, for example:
 
    ```ini
    OFFSET_IMAGE=ghcr.io/offsetsecurity/offset-abide:0.3.2
-   OFFSET_UPDATER_IMAGE=ghcr.io/offsetsecurity/offset-abide-updater:0.3.2
    ```
 
 4. Put the copy back, with its name in place of `NAME.db`:

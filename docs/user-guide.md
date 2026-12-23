@@ -865,7 +865,7 @@ does not start properly, the old one and your data are put back for you. The
 section shows each step as it happens. When it says **Updated**, reload the page.
 
 If the button is not offered, the section says why: usually that the server
-cannot reach the internet, or that this copy was installed without the updater.
+cannot reach the internet, or that this copy has no updater (a Docker install is updated by pulling the new image).
 Whoever installed it can see **Updating** in `INSTALL.md`.
 
 ---
