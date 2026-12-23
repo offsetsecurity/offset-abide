@@ -3,6 +3,9 @@
 //   docker run --rm -i --network none --entrypoint node IMAGE - < sbom-collect.cjs
 //
 // Read from the image itself, not from the lockfile, so it lists what ships.
+// This file is piped to `node -` inside the image, so it must be a plain
+// CommonJS script: `require` is the only way it can load a module.
+/* eslint-disable @typescript-eslint/no-require-imports */
 const fs = require("fs");
 const path = require("path");
 
