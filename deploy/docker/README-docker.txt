@@ -32,6 +32,8 @@ and env.example is the settings to fill in.
    It downloads the product image and starts two containers: the product and
    its worker. To update later, run: docker compose pull, then
    docker compose up -d.
+   Coming from 0.3.3 or earlier: see the Updating part of the deploy guide
+   first, so the old updater container is removed.
 
 5. Open it
 

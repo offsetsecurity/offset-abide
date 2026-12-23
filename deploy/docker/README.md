@@ -122,13 +122,16 @@ docker compose up -d --build
 ```
 
 That is for a copy built from source. With the published image, run
-`docker compose pull` and `docker compose up -d`. If you named a version on
+`docker compose pull` and `docker compose up -d --remove-orphans`. If you named a version on
 the `OFFSET_IMAGE` line in `.env`, put the new version number there first.
 Settings, Updates tells you when a newer version exists, but it has no Update
 button on Docker.
 
 An older `.env` may still have `OFFSET_UPDATER_IMAGE` and `COMPOSE_PROFILES=updates`
-lines. They do nothing now and can be deleted.
+lines. Delete them, and if the `OFFSET_IMAGE` line ends in `@sha256:...`
+(the old Update button wrote it that way) put the new version number there
+instead. `--remove-orphans` stops the old updater container, which would
+otherwise keep running with the Docker socket.
 
 Take a backup from the **Backups** screen first. It holds the evidence documents
 too. The volumes are untouched by an update.
