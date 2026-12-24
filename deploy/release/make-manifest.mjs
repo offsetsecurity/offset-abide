@@ -6,7 +6,6 @@
  *     --version 0.2.0 \
  *     --base-url https://github.com/offsetsecurity/grc-suite-releases/releases/download/v0.2.0 \
  *     --files dist/release \
- *     --images images.json \
  *     --notes notes.md \
  *     --out dist/release/release.json
  *
@@ -14,7 +13,9 @@
  * size are measured here from the files themselves, never taken from anything
  * a build step claimed, so the manifest describes exactly what is uploaded.
  *
- * `--images` is {"ascend": {"image": ..., "digest": ...}} as reported by the registry push.
+ * There is deliberately no Docker entry. A Docker install is updated by pulling
+ * the image, and 0.3.3 and earlier refuse the whole list, on every kind of
+ * install, if a Docker entry lacks the updater image those releases expected.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -48,7 +49,6 @@ const artifact = (name) => {
   };
 };
 
-const images = args.images ? JSON.parse(readFileSync(args.images, "utf8")) : {};
 const present = readdirSync(args.files);
 const products = {};
 
@@ -67,7 +67,6 @@ for (const id of ids) {
   const windows = artifact(`${WINDOWS_NAME[id]}-${args.version}-setup.exe`);
   if (linux) entry.linux = linux;
   if (windows) entry.windows = windows;
-  if (images[id]) entry.docker = images[id];
   if (Object.keys(entry).length) products[id] = entry;
 }
 

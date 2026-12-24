@@ -28,8 +28,11 @@ Every release is numbered x.y.z, for example 1.4.2:
   is given access to the Docker socket any more. To update, run
   `docker compose pull` and `docker compose up -d`. Settings, Updates still
   tells you when a newer version exists. Windows and Linux installs keep their
-  one-click update. You can delete `OFFSET_UPDATER_IMAGE` and
-  `COMPOSE_PROFILES=updates` from an old `.env`; they do nothing now.
+  one-click update.
+  **Coming from 0.3.3 or earlier on Docker:** delete `OFFSET_UPDATER_IMAGE`
+  and `COMPOSE_PROFILES=updates` from `.env`, put the new version number on
+  the `OFFSET_IMAGE` line, and run `docker compose up -d --remove-orphans`
+  once, which stops the old updater container.
 
 ## [0.3.3] - 2026-12-12
 
